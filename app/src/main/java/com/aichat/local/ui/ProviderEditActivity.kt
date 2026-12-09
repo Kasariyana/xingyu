@@ -12,14 +12,15 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.aichat.local.R
 import com.aichat.local.ai.EmbeddingClient
@@ -59,6 +60,7 @@ class ProviderEditActivity : AppCompatActivity() {
 
     private val modelList = mutableListOf<ModelEntry>()
     private var primaryModelId: String = ""
+    private fun isMultiModelKind(): Boolean = kind == ProviderKind.LLM || kind == ProviderKind.IMAGE
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,7 +83,7 @@ class ProviderEditActivity : AppCompatActivity() {
             findViewById<View>(R.id.rowProtocol).visibility = View.VISIBLE
             findViewById<View>(R.id.rowVoice).visibility = View.VISIBLE
             findViewById<TextView>(R.id.btnTest).text = "试听当前配置"
-        } else if (kind == ProviderKind.LLM) {
+        } else if (isMultiModelKind()) {
             findViewById<View>(R.id.rowSingleModel).visibility = View.GONE
             findViewById<View>(R.id.cardModelManager).visibility = View.VISIBLE
         }
@@ -111,7 +113,7 @@ class ProviderEditActivity : AppCompatActivity() {
             etKey.setText(initial.apiKey)
             etModel.setText(initial.model)
             etVoice.setText(initial.defaultVoice)
-            if (kind == ProviderKind.LLM) {
+            if (isMultiModelKind()) {
                 modelList.clear()
                 modelList.addAll(initial.parsedModels())
                 primaryModelId = initial.model.ifBlank { modelList.firstOrNull()?.id.orEmpty() }
@@ -126,30 +128,32 @@ class ProviderEditActivity : AppCompatActivity() {
 
         tvProtocol.setOnClickListener {
             val opts = arrayOf("系统 TTS（本机免费离线）", "小米 MiMo (/chat/completions + audio)", "OpenAI 标准 (/audio/speech)")
-            AlertDialog.Builder(this)
-                .setTitle("选择 TTS 协议")
-                .setItems(opts) { _, w ->
-                    selectedProtocol = when (w) {
-                        0 -> TtsProtocol.SYSTEM_TTS
-                        1 -> TtsProtocol.MIMO_CHAT
-                        else -> TtsProtocol.OPENAI_SPEECH
-                    }
-                    if (selectedProtocol == TtsProtocol.SYSTEM_TTS) {
-                        etUrl.setText("system://tts")
-                        etModel.setText("android-tts")
-                        selectedPresetKey = "system_tts"
-                    }
-                    updateProtocolLabel()
+            val curIdx = when (selectedProtocol) {
+                TtsProtocol.SYSTEM_TTS -> 0
+                TtsProtocol.MIMO_CHAT -> 1
+                else -> 2
+            }
+            ModernSheet.showSingleChoice(this, "选择 TTS 协议", opts, curIdx) { w ->
+                selectedProtocol = when (w) {
+                    0 -> TtsProtocol.SYSTEM_TTS
+                    1 -> TtsProtocol.MIMO_CHAT
+                    else -> TtsProtocol.OPENAI_SPEECH
                 }
-                .show()
+                if (selectedProtocol == TtsProtocol.SYSTEM_TTS) {
+                    etUrl.setText("system://tts")
+                    etModel.setText("android-tts")
+                    selectedPresetKey = "system_tts"
+                }
+                updateProtocolLabel()
+            }
         }
 
         findViewById<View>(R.id.btnPickVoice).setOnClickListener {
             val voices = if (selectedProtocol == TtsProtocol.MIMO_CHAT) ProviderConfig.MIMO_VOICES else ProviderConfig.OPENAI_VOICES
-            AlertDialog.Builder(this)
-                .setTitle("选择预设音色")
-                .setItems(voices) { _, w -> etVoice.setText(voices[w]) }
-                .show()
+            val cur = voices.indexOf(etVoice.text.toString().trim()).coerceAtLeast(0)
+            ModernSheet.showSingleChoice(this, "选择预设音色", voices, cur) { w ->
+                etVoice.setText(voices[w])
+            }
         }
 
         findViewById<View>(R.id.btnFetchModels).setOnClickListener { fetchModelList(multiAdd = false) }
@@ -306,27 +310,37 @@ class ProviderEditActivity : AppCompatActivity() {
                 titleRow.addView(badge)
             }
 
-            val paramParts = mutableListOf(
-                "T=${entry.temperature}",
-                "Max=${entry.maxTokens}"
-            )
-            if (entry.topP < 0.999f) paramParts.add("TopP=${entry.topP}")
-            if (entry.presencePenalty != 0f) paramParts.add("PP=${entry.presencePenalty}")
-            if (entry.frequencyPenalty != 0f) paramParts.add("FP=${entry.frequencyPenalty}")
-            if (entry.supportVision) paramParts.add("视觉")
+            val paramParts = mutableListOf<String>()
+            if (kind == ProviderKind.LLM) {
+                paramParts.add("T=${entry.temperature}")
+                paramParts.add("Max=${entry.maxTokens}")
+                if (entry.topP < 0.999f) paramParts.add("TopP=${entry.topP}")
+                if (entry.presencePenalty != 0f) paramParts.add("PP=${entry.presencePenalty}")
+                if (entry.frequencyPenalty != 0f) paramParts.add("FP=${entry.frequencyPenalty}")
+            } else {
+                paramParts.add("点击设为该渠道默认生图模型")
+            }
 
+            val subRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = (3 * d).toInt()
+                }
+            }
+            if (kind == ProviderKind.LLM) {
+                addCapIcons(subRow, entry.supportVision, entry.supportThinking, entry.supportTools, entry.supportWebSearch, d)
+            }
             val tvParams = TextView(this).apply {
                 text = paramParts.joinToString(" · ")
                 textSize = 11.5f
                 setTextColor(resources.getColor(R.color.wx_text_secondary, theme))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    topMargin = (2 * d).toInt()
-                }
             }
+            subRow.addView(tvParams)
             infoCol.addView(titleRow)
-            infoCol.addView(tvParams)
+            infoCol.addView(subRow)
 
-            val btnParams = TextView(this).apply {
+            val btnParams = if (kind == ProviderKind.LLM) TextView(this).apply {
                 text = "参数"
                 textSize = 12f
                 setTextColor(accent)
@@ -339,7 +353,7 @@ class ProviderEditActivity : AppCompatActivity() {
                     marginStart = (8 * d).toInt()
                 }
                 setOnClickListener { showModelParamsDialog(entry) }
-            }
+            } else null
 
             val btnDel = TextView(this).apply {
                 text = "删除"
@@ -356,9 +370,38 @@ class ProviderEditActivity : AppCompatActivity() {
             }
 
             row.addView(infoCol)
-            row.addView(btnParams)
+            if (btnParams != null) row.addView(btnParams)
             row.addView(btnDel)
             modelsContainer.addView(row)
+        }
+    }
+
+    private fun addCapIcons(
+        parent: LinearLayout,
+        vision: Boolean,
+        thinking: Boolean,
+        tools: Boolean,
+        web: Boolean,
+        d: Float
+    ) {
+        val sz = (15 * d).toInt()
+        val gap = (5 * d).toInt()
+        fun addIcon(resId: Int, desc: String) {
+            val iv = ImageView(this).apply {
+                setImageResource(resId)
+                contentDescription = desc
+                layoutParams = LinearLayout.LayoutParams(sz, sz).apply { marginEnd = gap }
+            }
+            parent.addView(iv)
+        }
+        if (vision) addIcon(R.drawable.ic_cap_vision, "视觉识别")
+        if (thinking) addIcon(R.drawable.ic_cap_thinking, "深度思考")
+        if (tools) addIcon(R.drawable.ic_cap_tools, "工具调用")
+        if (web) addIcon(R.drawable.ic_cap_web, "联网能力")
+        if (vision || thinking || tools || web) {
+            parent.addView(View(this).apply {
+                layoutParams = LinearLayout.LayoutParams((3 * d).toInt(), 1)
+            })
         }
     }
 
@@ -380,8 +423,19 @@ class ProviderEditActivity : AppCompatActivity() {
                 if (modelList.any { it.id == mid }) {
                     Toast.makeText(this, "该模型已在列表中", Toast.LENGTH_SHORT).show()
                 } else {
-                    val autoVision = ModelFetcher.inferVisionByModelId(mid)
-                    modelList.add(ModelEntry(id = mid, supportVision = autoVision))
+                    val autoVision = if (kind == ProviderKind.LLM) ModelFetcher.inferVisionByModelId(mid) else false
+                    val autoThink = if (kind == ProviderKind.LLM) ModelFetcher.inferThinkingByModelId(mid) else false
+                    val autoTools = if (kind == ProviderKind.LLM) ModelFetcher.inferToolsByModelId(mid) else false
+                    val autoWeb = if (kind == ProviderKind.LLM) ModelFetcher.inferWebSearchByModelId(mid) else false
+                    modelList.add(
+                        ModelEntry(
+                            id = mid,
+                            supportVision = autoVision,
+                            supportThinking = autoThink,
+                            supportTools = autoTools,
+                            supportWebSearch = autoWeb
+                        )
+                    )
                     if (primaryModelId.isBlank()) primaryModelId = mid
                     renderModelList()
                 }
@@ -425,12 +479,44 @@ class ProviderEditActivity : AppCompatActivity() {
         val etPresence = makeField("Presence Penalty（话题新颖度 -2.0 ~ 2.0，默认 0.0）", entry.presencePenalty.toString(), true)
         val etFreq = makeField("Frequency Penalty（重复惩罚 -2.0 ~ 2.0，默认 0.0）", entry.frequencyPenalty.toString(), true)
 
-        val swVision = SwitchCompat(this).apply {
-            text = "支持图片视觉理解 (Vision)"
-            isChecked = entry.supportVision
+        box.addView(TextView(this).apply {
+            text = "模型能力声明（可手动配置）"
+            textSize = 12.5f
+            setTextColor(resources.getColor(R.color.wx_text_secondary, theme))
             setPadding(0, (14 * d).toInt(), 0, (4 * d).toInt())
+        })
+
+        fun makeCapSwitch(iconRes: Int, label: String, checked: Boolean): SwitchCompat {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, (6 * d).toInt(), 0, (6 * d).toInt())
+            }
+            val iv = ImageView(this).apply {
+                setImageResource(iconRes)
+                layoutParams = LinearLayout.LayoutParams((18 * d).toInt(), (18 * d).toInt()).apply {
+                    marginEnd = (8 * d).toInt()
+                }
+            }
+            val tv = TextView(this).apply {
+                text = label
+                textSize = 14f
+                setTextColor(ContextCompat.getColor(this@ProviderEditActivity, R.color.wx_text_primary))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val sw = SwitchCompat(this).apply { isChecked = checked }
+            row.addView(iv)
+            row.addView(tv)
+            row.addView(sw)
+            row.setOnClickListener { sw.toggle() }
+            box.addView(row)
+            return sw
         }
-        box.addView(swVision)
+
+        val swVision = makeCapSwitch(R.drawable.ic_cap_vision, "视觉识别 (Vision)", entry.supportVision)
+        val swThinking = makeCapSwitch(R.drawable.ic_cap_thinking, "深度思考 (Thinking)", entry.supportThinking)
+        val swTools = makeCapSwitch(R.drawable.ic_cap_tools, "工具调用 (Tools)", entry.supportTools)
+        val swWeb = makeCapSwitch(R.drawable.ic_cap_web, "联网搜索 (Web)", entry.supportWebSearch)
         sv.addView(box)
 
         ModernSheet.showCustomView(this, "模型参数 · ${entry.id}", sv, positiveText = "确定") {
@@ -440,16 +526,20 @@ class ProviderEditActivity : AppCompatActivity() {
             entry.presencePenalty = etPresence.text.toString().toFloatOrNull()?.coerceIn(-2f, 2f) ?: 0f
             entry.frequencyPenalty = etFreq.text.toString().toFloatOrNull()?.coerceIn(-2f, 2f) ?: 0f
             entry.supportVision = swVision.isChecked
+            entry.supportThinking = swThinking.isChecked
+            entry.supportTools = swTools.isChecked
+            entry.supportWebSearch = swWeb.isChecked
             renderModelList()
         }
     }
 
     private fun buildConfig(): ProviderConfig {
         val base = editing ?: ProviderConfig(kind = kind, name = "")
-        if (kind == ProviderKind.LLM) {
+        if (isMultiModelKind()) {
             val primary = modelList.firstOrNull { it.id == primaryModelId } ?: modelList.firstOrNull()
             return base.copy(
                 kind = kind,
+                presetKey = selectedPresetKey,
                 name = etName.text.toString().trim().ifEmpty { "未命名渠道" },
                 protocol = "",
                 baseUrl = etUrl.text.toString().trim(),
@@ -485,7 +575,7 @@ class ProviderEditActivity : AppCompatActivity() {
             etUrl.error = "请填写 API 地址"
             return
         }
-        if (kind == ProviderKind.LLM) {
+        if (isMultiModelKind()) {
             if (modelList.isEmpty()) {
                 Toast.makeText(this, "请至少添加一个模型", Toast.LENGTH_SHORT).show()
                 return
@@ -497,12 +587,13 @@ class ProviderEditActivity : AppCompatActivity() {
         val prevEmb = if (kind == ProviderKind.EMBEDDING) AppDatabase.get(this).getDefaultProvider(ProviderKind.EMBEDDING) else null
         AppDatabase.get(this).upsertProvider(cfg)
         if (kind == ProviderKind.EMBEDDING && prevEmb != null && (prevEmb.id != cfg.id || prevEmb.model != cfg.model)) {
-            AlertDialog.Builder(this)
-                .setTitle("提示：需重建向量")
-                .setMessage("您修改或新增了向量模型配置。切换向量模型后，请前往各角色的「长期记忆管理」中点击「重建向量索引」，确保旧记忆正常检索。")
-                .setPositiveButton("我知道了") { _, _ -> finish() }
-                .setCancelable(false)
-                .show()
+            ModernSheet.showConfirm(
+                this,
+                title = "提示：需重建向量",
+                message = "您修改或新增了向量模型配置。切换向量模型后，请前往各角色的「长期记忆管理」中点击「重建向量索引」，确保旧记忆正常检索。",
+                positiveText = "我知道了",
+                negativeText = null
+            ) { finish() }
             return
         }
         Toast.makeText(this, "已保存", Toast.LENGTH_SHORT).show()
@@ -583,30 +674,89 @@ class ProviderEditActivity : AppCompatActivity() {
     }
 
     private fun showMultiModelAddDialog(allModels: List<com.aichat.local.ai.FetchedModelInfo>) {
-        val filtered = allModels.toMutableList()
-        val displayItems = mutableListOf<String>()
-        fun rebuildLabels() {
-            displayItems.clear()
-            val existingIds = modelList.map { it.id }.toSet()
-            for (info in filtered) {
-                val mark = if (existingIds.contains(info.id)) "✓" else "+"
-                val vTag = if (info.supportVision) "  [视觉]" else ""
-                displayItems.add("$mark  ${info.id}$vTag")
-            }
-        }
-        rebuildLabels()
+        val d = resources.displayMetrics.density
+        val accent = ThemeManager.accent()
+        val textPrimary = ContextCompat.getColor(this, R.color.wx_text_primary)
+        val textSecondary = ContextCompat.getColor(this, R.color.wx_text_secondary)
+        val dividerColor = ContextCompat.getColor(this, R.color.wx_divider)
+        val softAccent = Color.argb(26, Color.red(accent), Color.green(accent), Color.blue(accent))
 
-        val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, displayItems)
+        val filtered = allModels.toMutableList()
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(36, 20, 36, 8)
         }
         val etSearch = EditText(this).apply {
             hint = "搜索模型并点击添加/移除（共 ${allModels.size} 个）"
             isSingleLine = true
+            setBackgroundResource(R.drawable.bg_input_box)
+            setTextColor(textPrimary)
+            setHintTextColor(textSecondary)
+            textSize = 14f
+            setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (10 * d).toInt() }
+        }
+        val listAdapter = object : android.widget.BaseAdapter() {
+            override fun getCount(): Int = filtered.size
+            override fun getItem(position: Int): Any = filtered[position]
+            override fun getItemId(position: Int): Long = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+                val info = filtered[position]
+                val added = modelList.any { it.id == info.id }
+                val row = LinearLayout(this@ProviderEditActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding((12 * d).toInt(), (11 * d).toInt(), (12 * d).toInt(), (11 * d).toInt())
+                    background = GradientDrawable().apply {
+                        cornerRadius = 11 * d
+                        setColor(if (added) softAccent else Color.TRANSPARENT)
+                    }
+                }
+                val col = LinearLayout(this@ProviderEditActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                col.addView(TextView(this@ProviderEditActivity).apply {
+                    text = info.id
+                    textSize = 13.5f
+                    setTextColor(if (added) accent else textPrimary)
+                    if (added) setTypeface(null, android.graphics.Typeface.BOLD)
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+                if (kind == ProviderKind.LLM && (info.supportVision || info.supportThinking || info.supportTools || info.supportWebSearch)) {
+                    val capRow = LinearLayout(this@ProviderEditActivity).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        layoutParams = LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply { topMargin = (3 * d).toInt() }
+                    }
+                    addCapIcons(capRow, info.supportVision, info.supportThinking, info.supportTools, info.supportWebSearch, d)
+                    col.addView(capRow)
+                }
+                val badge = TextView(this@ProviderEditActivity).apply {
+                    text = if (added) "✓ 已添加" else "+ 添加"
+                    textSize = 12f
+                    setTextColor(if (added) accent else textSecondary)
+                    setPadding((8 * d).toInt(), (3 * d).toInt(), (8 * d).toInt(), (3 * d).toInt())
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { marginStart = (8 * d).toInt() }
+                }
+                row.addView(col)
+                row.addView(badge)
+                return row
+            }
         }
         val listView = ListView(this).apply {
-            this.adapter = adapter
+            adapter = listAdapter
+            divider = android.graphics.drawable.ColorDrawable(dividerColor)
+            dividerHeight = 1
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 (resources.displayMetrics.heightPixels * 0.48f).toInt()
@@ -614,12 +764,6 @@ class ProviderEditActivity : AppCompatActivity() {
         }
         container.addView(etSearch)
         container.addView(listView)
-
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("添加渠道模型")
-            .setView(container)
-            .setPositiveButton("完成", null)
-            .create()
 
         etSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -629,8 +773,7 @@ class ProviderEditActivity : AppCompatActivity() {
                 filtered.clear()
                 if (kw.isEmpty()) filtered.addAll(allModels)
                 else filtered.addAll(allModels.filter { it.id.lowercase().contains(kw) })
-                rebuildLabels()
-                adapter.notifyDataSetChanged()
+                listAdapter.notifyDataSetChanged()
             }
         })
         listView.setOnItemClickListener { _, _, pos, _ ->
@@ -641,30 +784,62 @@ class ProviderEditActivity : AppCompatActivity() {
                 if (existing != null) {
                     modelList.remove(existing)
                 } else {
-                    modelList.add(ModelEntry(id = mid, supportVision = info.supportVision))
+                    modelList.add(
+                        ModelEntry(
+                            id = mid,
+                            supportVision = if (kind == ProviderKind.LLM) info.supportVision else false,
+                            supportThinking = if (kind == ProviderKind.LLM) info.supportThinking else false,
+                            supportTools = if (kind == ProviderKind.LLM) info.supportTools else false,
+                            supportWebSearch = if (kind == ProviderKind.LLM) info.supportWebSearch else false
+                        )
+                    )
                     if (primaryModelId.isBlank()) primaryModelId = mid
                 }
-                rebuildLabels()
-                adapter.notifyDataSetChanged()
+                listAdapter.notifyDataSetChanged()
                 renderModelList()
             }
         }
-        dlg.show()
+        ModernSheet.showCustomView(this, "选择渠道模型", container, positiveText = "完成", negativeText = null) {}
     }
 
     private fun showSingleModelPickerDialog(allModels: List<String>) {
+        val d = resources.displayMetrics.density
+        val textPrimary = ContextCompat.getColor(this, R.color.wx_text_primary)
+        val textSecondary = ContextCompat.getColor(this, R.color.wx_text_secondary)
+        val dividerColor = ContextCompat.getColor(this, R.color.wx_divider)
+
         val filtered = allModels.toMutableList()
-        val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, filtered)
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(36, 20, 36, 8)
-        }
+        val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val etSearch = EditText(this).apply {
             hint = "搜索过滤（共 ${allModels.size} 个模型）"
             isSingleLine = true
+            setBackgroundResource(R.drawable.bg_input_box)
+            setTextColor(textPrimary)
+            setHintTextColor(textSecondary)
+            textSize = 14f
+            setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (10 * d).toInt() }
+        }
+        val listAdapter = object : android.widget.BaseAdapter() {
+            override fun getCount(): Int = filtered.size
+            override fun getItem(position: Int): Any = filtered[position]
+            override fun getItemId(position: Int): Long = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+                return TextView(this@ProviderEditActivity).apply {
+                    text = filtered[position]
+                    textSize = 14f
+                    setTextColor(textPrimary)
+                    setPadding((12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt(), (12 * d).toInt())
+                }
+            }
         }
         val listView = ListView(this).apply {
-            this.adapter = adapter
+            adapter = listAdapter
+            divider = android.graphics.drawable.ColorDrawable(dividerColor)
+            dividerHeight = 1
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 (resources.displayMetrics.heightPixels * 0.45f).toInt()
@@ -673,12 +848,7 @@ class ProviderEditActivity : AppCompatActivity() {
         container.addView(etSearch)
         container.addView(listView)
 
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("选择模型")
-            .setView(container)
-            .setNegativeButton("取消", null)
-            .create()
-
+        val dlg = ModernSheet.showCustomView(this, "选择模型", container, positiveText = "关闭", negativeText = null) {}
         etSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -687,7 +857,7 @@ class ProviderEditActivity : AppCompatActivity() {
                 filtered.clear()
                 if (kw.isEmpty()) filtered.addAll(allModels)
                 else filtered.addAll(allModels.filter { it.lowercase().contains(kw) })
-                adapter.notifyDataSetChanged()
+                listAdapter.notifyDataSetChanged()
             }
         })
         listView.setOnItemClickListener { _, _, pos, _ ->
@@ -696,6 +866,5 @@ class ProviderEditActivity : AppCompatActivity() {
                 dlg.dismiss()
             }
         }
-        dlg.show()
     }
 }

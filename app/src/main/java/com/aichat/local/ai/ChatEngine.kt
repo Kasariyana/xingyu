@@ -225,11 +225,12 @@ object ChatEngine {
             }
             sysSb.append("\n")
         }
+        val customProactive = Prefs.proactivePrompt(ch.id).replace("{my_name}", Prefs.myName())
         sysSb.append(
             if (force) {
-                "【主动联系任务】请你结合当前时间、你正在做的事、当前情绪以及和${Prefs.myName()}的过往记忆，自然主动地发一条微信消息开启聊天（像真人朋友突然想起对方发消息一样，简短自然）。"
+                "$customProactive\n（注意：本次为强制主动发送，请直接输出一条自然简短的微信开场消息，不要输出 [SKIP]。）"
             } else {
-                "【主动联系任务】结合当前时间、你的日程、情绪和记忆，判断此刻是否想主动给${Prefs.myName()}发消息。如果觉得现在没必要打扰，只输出 `[SKIP]`；如果想聊，直接输出自然简短的微信开场消息。"
+                customProactive
             }
         )
 
@@ -355,6 +356,7 @@ object ChatEngine {
                         "请先且仅输出一行 `[SEARCH:简洁搜索关键词]`（不要附带其他文字）。系统会自动联网检索并整理摘要交给你，之后你再自然回复。日常闲聊不要调用搜索。\n\n"
                 )
             }
+            val skillsEnabled = saveReplyToDb && Prefs.skillsToolEnabled(ch.id)
             if (imgProvider != null) {
                 val freqRule = when (ch.imageGenFreq) {
                     0 -> "仅当用户明确要求看照片、自拍、你在做什么或让你画图时，才附带发图标签；平时不要主动发图。"
@@ -362,9 +364,9 @@ object ChatEngine {
                     else -> "你可以像真实好友一样偶尔发照片分享生活：当用户问你在做什么/想看照片，或你聊到美食、风景、日常瞬间很想分享时，可以自然附带发图标签。注意克制频率，不要每轮都发。"
                 }
                 sysSb.append("【工具：发送照片/图片】").append(freqRule)
-                    .append("发图标签分两种：拍自己/自拍/本人出镜用 `[IMAGE:SELF:动作表情、衣着、环境光线、随手拍质感]`（系统会自动结合你的外貌设定保持长相一致）；拍纯风景/食物/物品等静物用 `[IMAGE:SCENE:画面细节与光线]`。不要向用户解释该标签。\n\n")
+                    .append("发图标签内的画面描述必须使用自然流畅的英文短语，分两种：自拍/本人出镜用 `[IMAGE:SELF:natural English description of pose, expression, outfit, setting and ambient light]`（系统自动套用前置镜头真实手机自拍质感与你的外貌设定）；拍风景/食物/桌面/日常物品等非自拍画面一律用 `[IMAGE:SCENE:natural English description of subject, environment and lighting]`（系统自动套用后置镜头 iPhone 真实随手拍画质）。不要向用户解释该标签。\n\n")
             }
-            if (saveReplyToDb) {
+            if (skillsEnabled) {
                 sysSb.append(SkillEngine.buildSkillPrompt(db, queryText))
             }
             if (memResult.pinned.isNotEmpty()) {
@@ -425,7 +427,7 @@ object ChatEngine {
             val useSplit = saveReplyToDb && effectiveSplitEnabled(latestChar)
             val rule = effectiveSplitRule(latestChar)
             // 若启用了联网搜索或往返类本地技能，首轮使用非流式以准确拦截工具标签
-            val hasRoundTripSkill = saveReplyToDb && SkillEngine.hasAnyRoundTripSkill(db)
+            val hasRoundTripSkill = skillsEnabled && SkillEngine.hasAnyRoundTripSkill(db)
             val noSplitThreshold = Prefs.splitNoSplitThreshold()
             val resolvedTtsForTurn = resolveTts(db, latestChar)
             val deferStreamForVoice = SmartVoicePolicy.shouldDeferStreamForVoiceCheck(latestChar, resolvedTtsForTurn != null)
@@ -441,7 +443,7 @@ object ChatEngine {
                     val ready = extractReadySegments(buf, rule)
                     for (seg in ready) {
                         val noPad = PadEngine.extractAndApply(db, latestChar, seg)
-                        val noSkill = SkillEngine.extractAndExecuteActionTags(ctx, db, latestChar, noPad)
+                        val noSkill = if (skillsEnabled) SkillEngine.extractAndExecuteActionTags(ctx, db, latestChar, noPad) else noPad
                         val (cleanText, imgs) = extractImageTags(noSkill, latestChar)
                         pendingImages.addAll(imgs)
                         if (cleanText.isNotEmpty()) {
@@ -458,7 +460,7 @@ object ChatEngine {
                     val tail = buf.toString().trim()
                     if (tail.isNotEmpty()) {
                         val noPad = PadEngine.extractAndApply(db, latestChar, tail)
-                        val noSkill = SkillEngine.extractAndExecuteActionTags(ctx, db, latestChar, noPad)
+                        val noSkill = if (skillsEnabled) SkillEngine.extractAndExecuteActionTags(ctx, db, latestChar, noPad) else noPad
                         val (cleanText, imgs) = extractImageTags(noSkill, latestChar)
                         pendingImages.addAll(imgs)
                         if (cleanText.isNotEmpty()) {
@@ -490,7 +492,7 @@ object ChatEngine {
                 if (res.isSuccess && saveReplyToDb) {
                     val firstReply = res.getOrNull().orEmpty()
                     val searchMatch = if (searchEnabled) SEARCH_TAG_REGEX.find(firstReply) else null
-                    val skillTool = if (searchMatch == null) SkillEngine.tryHandleRoundTripTool(db, firstReply) else null
+                    val skillTool = if (searchMatch == null && skillsEnabled) SkillEngine.tryHandleRoundTripTool(db, firstReply) else null
 
                     if (searchMatch != null) {
                         val kw = searchMatch.groupValues[1].trim()
@@ -525,7 +527,7 @@ object ChatEngine {
                         return@onSuccess
                     }
                     val noPad = PadEngine.extractAndApply(db, latestChar, rawReply)
-                    val noSkill = SkillEngine.extractAndExecuteActionTags(ctx, db, latestChar, noPad)
+                    val noSkill = if (skillsEnabled) SkillEngine.extractAndExecuteActionTags(ctx, db, latestChar, noPad) else noPad
                     val (noStyleTag, llmMimoStyle) = TtsRouter.extractMimoStyleTag(noSkill)
                     val (rawReplyNoImg, imgPrompts) = extractImageTags(noStyleTag.replace(SEARCH_TAG_REGEX, "").trim(), latestChar)
                     val replyWithoutImg = if (isActionBracketsForbidden(latestChar)) {
@@ -601,12 +603,14 @@ object ChatEngine {
                 val finalPrompt = when {
                     raw.startsWith("SELF:", true) -> {
                         val desc = raw.substring(5).trim()
-                        if (ch.appearance.isNotBlank()) "${ch.appearance.trim()}, $desc" else desc
+                        ImageGenClient.buildRealisticPhotoPrompt(isSelfie = true, appearance = ch.appearance, desc = desc)
                     }
-                    raw.startsWith("SCENE:", true) -> raw.substring(6).trim()
+                    raw.startsWith("SCENE:", true) -> {
+                        val desc = raw.substring(6).trim()
+                        ImageGenClient.buildRealisticPhotoPrompt(isSelfie = false, appearance = "", desc = desc)
+                    }
                     else -> {
-                        // 兼容普通 [IMAGE:...]：若未标注且配置了外貌，轻微附带外貌锚点
-                        raw
+                        ImageGenClient.buildRealisticPhotoPrompt(isSelfie = false, appearance = "", desc = raw)
                     }
                 }
                 if (finalPrompt.isNotEmpty()) prompts.add(finalPrompt)
@@ -712,11 +716,13 @@ object ChatEngine {
         if (minLen > 0 && trimmed.length < minLen * 2) {
             return listOf(trimmed)
         }
-        // 支持多选分段规则叠加生效（自定义分隔符 / 空行 / 换行 / 句末标点）
-        val (ruleFlags, customDelim) = com.aichat.local.ui.CharacterEditActivity.parseSplitRules(rule)
+        // 支持多选分段规则叠加生效（多个自定义分隔符 / 空行 / 换行 / 句末标点）
+        val (ruleFlags, customDelims) = com.aichat.local.ui.CharacterEditActivity.parseSplitRules(rule)
         var initial = listOf(trimmed)
-        if (customDelim.isNotEmpty()) {
-            initial = initial.flatMap { it.split(customDelim) }.map { it.trim() }.filter { it.isNotEmpty() }
+        for (delim in customDelims) {
+            if (delim.isNotEmpty()) {
+                initial = initial.flatMap { it.split(delim) }.map { it.trim() }.filter { it.isNotEmpty() }
+            }
         }
         if ("blank_line" in ruleFlags) {
             initial = initial.flatMap { it.split(Regex("\\n{2,}")) }.map { it.trim() }.filter { it.isNotEmpty() }
@@ -724,7 +730,7 @@ object ChatEngine {
         if ("newline" in ruleFlags) {
             initial = initial.flatMap { it.split(Regex("\\n+")) }.map { it.trim() }.filter { it.isNotEmpty() }
         }
-        if ("sentence" in ruleFlags || (ruleFlags.isEmpty() && customDelim.isEmpty())) {
+        if ("sentence" in ruleFlags || (ruleFlags.isEmpty() && customDelims.isEmpty())) {
             initial = initial.flatMap { splitNaturalSentences(it, minAnchor = minLen.coerceAtLeast(4)) }
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
@@ -832,48 +838,48 @@ object ChatEngine {
      */
     private fun extractReadySegments(buf: StringBuilder, rule: String): List<String> {
         val out = mutableListOf<String>()
+        val (ruleFlags, customDelims) = com.aichat.local.ui.CharacterEditActivity.parseSplitRules(rule)
         while (true) {
             val s = buf.toString()
-            when (rule) {
-                "blank_line", "" -> {
-                    val idx = s.indexOf("\n\n")
-                    if (idx < 0) return out
-                    val seg = s.substring(0, idx).trim()
-                    var end = idx + 2
-                    while (end < s.length && s[end] == '\n') end++
-                    buf.delete(0, end)
-                    if (seg.isNotEmpty()) out.add(seg)
-                }
-                "newline" -> {
-                    val idx = s.indexOf('\n')
-                    if (idx < 0) return out
-                    val seg = s.substring(0, idx).trim()
-                    var end = idx + 1
-                    while (end < s.length && s[end] == '\n') end++
-                    buf.delete(0, end)
-                    if (seg.isNotEmpty()) out.add(seg)
-                }
-                "sentence" -> {
-                    var cut = -1
-                    for (i in s.indices) {
-                        if (s[i] in charArrayOf('。', '！', '？', '!', '?') && i >= 4) {
-                            cut = i + 1
-                            break
-                        }
-                    }
-                    if (cut < 0) return out
-                    val seg = s.substring(0, cut).trim()
-                    buf.delete(0, cut)
-                    if (seg.isNotEmpty()) out.add(seg)
-                }
-                else -> {
-                    val idx = s.indexOf(rule)
-                    if (idx < 0) return out
-                    val seg = s.substring(0, idx).trim()
-                    buf.delete(0, idx + rule.length)
-                    if (seg.isNotEmpty()) out.add(seg)
+            var cutIdx = -1
+            var cutLen = 0
+            for (d in customDelims) {
+                val i = s.indexOf(d)
+                if (i >= 0 && (cutIdx < 0 || i < cutIdx)) {
+                    cutIdx = i; cutLen = d.length
                 }
             }
+            if ("blank_line" in ruleFlags) {
+                val i = s.indexOf("\n\n")
+                if (i >= 0 && (cutIdx < 0 || i < cutIdx)) {
+                    var end = i + 2
+                    while (end < s.length && s[end] == '\n') end++
+                    cutIdx = i; cutLen = end - i
+                }
+            }
+            if ("newline" in ruleFlags) {
+                val i = s.indexOf('\n')
+                if (i >= 0 && (cutIdx < 0 || i < cutIdx)) {
+                    var end = i + 1
+                    while (end < s.length && s[end] == '\n') end++
+                    cutIdx = i; cutLen = end - i
+                }
+            }
+            if ("sentence" in ruleFlags || (ruleFlags.isEmpty() && customDelims.isEmpty())) {
+                for (i in s.indices) {
+                    if (s[i] in charArrayOf('。', '！', '？', '!', '?') && i >= 4) {
+                        val end = i + 1
+                        if (cutIdx < 0 || end < cutIdx) {
+                            cutIdx = end; cutLen = 0
+                        }
+                        break
+                    }
+                }
+            }
+            if (cutIdx < 0) return out
+            val seg = s.substring(0, cutIdx).trim()
+            buf.delete(0, cutIdx + cutLen)
+            if (seg.isNotEmpty()) out.add(seg)
         }
     }
 

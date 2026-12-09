@@ -47,6 +47,8 @@ class ScheduleActivity : AppCompatActivity() {
     private lateinit var sbMaxDelay: SeekBar
     private lateinit var tvMinDelay: TextView
     private lateinit var tvMaxDelay: TextView
+    private lateinit var tvScheduleModel: TextView
+    private lateinit var tvSchedulePromptHint: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,6 +69,23 @@ class ScheduleActivity : AppCompatActivity() {
         sbMaxDelay = findViewById(R.id.sbMaxDelay)
         tvMinDelay = findViewById(R.id.tvMinDelay)
         tvMaxDelay = findViewById(R.id.tvMaxDelay)
+        tvScheduleModel = findViewById(R.id.tvScheduleModel)
+        tvSchedulePromptHint = findViewById(R.id.tvSchedulePromptHint)
+
+        findViewById<View>(R.id.rowScheduleModel).setOnClickListener { pickScheduleModel() }
+        findViewById<View>(R.id.rowSchedulePrompt).setOnClickListener {
+            ModernSheet.showPromptEditor(
+                ctx = this,
+                title = "编辑日程生成提示词",
+                currentText = Prefs.schedulePrompt(charId),
+                defaultText = Prefs.DEFAULT_SCHEDULE_PROMPT,
+                hint = "支持 {my_name} 占位符..."
+            ) { updated ->
+                Prefs.setSchedulePrompt(charId, updated)
+                refresh()
+                Toast.makeText(this, "已保存日程生成提示词", Toast.LENGTH_SHORT).show()
+            }
+        }
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
         val btnRegen = findViewById<TextView>(R.id.btnRegen)
@@ -171,9 +190,26 @@ class ScheduleActivity : AppCompatActivity() {
         sbMaxDelay.progress = (c.busyDelayMaxSec / 10).coerceIn(1, 120)
         tvMinDelay.text = "${c.busyDelayMinSec} 秒"
         tvMaxDelay.text = "${c.busyDelayMaxSec} 秒"
+        tvScheduleModel.text = db.formatProviderSpec(Prefs.characterScheduleProviderId(charId), "跟随全局日程模型")
+        val isDefPrompt = Prefs.schedulePrompt(charId).trim() == Prefs.DEFAULT_SCHEDULE_PROMPT.trim()
+        tvSchedulePromptHint.text = if (isDefPrompt) "默认 · 点击编辑" else "已自定义 · 点击编辑"
         binding = false
 
         renderTimeline(isToday)
+    }
+
+    private fun pickScheduleModel() {
+        val labels = mutableListOf("跟随全局日程模型")
+        val ids = mutableListOf("")
+        for ((spec, label) in db.listSelectableModels(com.aichat.local.model.ProviderKind.LLM)) {
+            ids.add(spec)
+            labels.add(label)
+        }
+        val cur = ids.indexOf(Prefs.characterScheduleProviderId(charId)).coerceAtLeast(0)
+        ModernSheet.showSingleChoice(this, "选择该角色日程生成模型", labels.toTypedArray(), cur) { w ->
+            Prefs.setCharacterScheduleProviderId(charId, ids[w])
+            refresh()
+        }
     }
 
     private fun renderTimeline(isToday: Boolean) {

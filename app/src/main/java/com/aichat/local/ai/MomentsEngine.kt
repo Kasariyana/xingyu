@@ -67,25 +67,33 @@ object MomentsEngine {
             }
             .take(4)
             .joinToString("\n") { "- ${it.content}" }
-        val imgProvider = if (fresh.momentsWithImage) db.getDefaultProvider(ProviderKind.IMAGE) else null
+        val imgMode = Prefs.momentsImageMode(fresh.id, fresh.momentsWithImage)
+        val maxImgCount = Prefs.momentsImageCount(fresh.id).coerceIn(1, 9)
+        val imgProvider = if (imgMode != 0) db.getDefaultProvider(ProviderKind.IMAGE) else null
+        val imageInstruction = when {
+            imgProvider == null || imgMode == 0 -> "3. 本次无需配图，need_image 设为 false，images 为空数组 []。"
+            imgMode == 1 -> "3. 本次需要配图（need_image 设为 true），请根据分享内容自然决定配 1~${maxImgCount} 张照片放入 images 数组（每张含 type 与 prompt，prompt 必须使用自然流畅的英文短语描述真实手机随手拍画面；自拍/本人出镜用 type=\"SELF\"，风景/美食/静物等一律用 type=\"SCENE\"）。"
+            else -> "3. 本次为随机配图模式：你可以根据文案场景自由决定不配图（need_image=false, images=[]）或配 1~${maxImgCount} 张照片（need_image=true，每张含 type=\"SELF\" 或 \"SCENE\" 与英文自然语言描述 prompt）。"
+        }
 
         val sysPrompt = """
-你是「${fresh.name}」，现在准备在自己的微信朋友圈发一条公开动态。
-请完全以真人的日常习惯，结合你的身份设定、当前时间、此刻正在做的事情和当下情绪，随手发一条自然的朋友圈（12~85字，口语化、真实克制，不要像作文，不要用营销号或AI腔）。
+你是「${fresh.name}」，现在准备在自己的星圈发一条公开动态。
+请完全以真人的日常习惯，结合你的身份设定、当前时间、此刻正在做的事情和当下情绪，随手发一条自然的动态（12~85字，口语化、真实克制，不要像作文，不要用营销号或AI腔）。
 
 【严格红线（必须遵守）】
-1. 朋友圈是角色自己面向所有好友的公开生活记录，只分享你自己的日常碎片、所见所闻、心情随感、美食/风景/工作/爱好/天气等。
+1. 星圈是角色自己面向所有好友的公开生活记录，只分享你自己的日常碎片、所见所闻、心情随感、美食/风景/工作/爱好/天气等。
 2. 严禁提及你和「$myName」的任何聊天内容、互动过程、约定或关系细节，严禁对某个人隔空喊话或汇报行程，避免任何尴尬感。
-${if (imgProvider != null) "3. 你可以决定是否配图：自拍/本人出镜用 image_type=\"SELF\"，风景/美食/随手拍静物用 image_type=\"SCENE\"。" else "3. 本次无需配图，need_image 设为 false。"}
+$imageInstruction
 ${if (!force) "4. 如果你觉得此刻没有特别想分享的内容，可以返回 {\"skip\": true}。" else ""}
 
 严格只输出单个 JSON 对象，不要任何 markdown 代码块或额外解释：
 {
   "skip": false,
-  "text": "自然的朋友圈文案",
+  "text": "自然的动态文案",
   "need_image": true,
-  "image_type": "SELF|SCENE",
-  "image_prompt": "具体的画面描述（人物动作/环境/光线/随手拍质感）"
+  "images": [
+    {"type": "SELF|SCENE", "prompt": "natural English phrase describing the candid phone photo"}
+  ]
 }
         """.trimIndent()
 
@@ -123,16 +131,37 @@ ${if (!force) "4. 如果你觉得此刻没有特别想分享的内容，可以�
         val text = obj.optString("text", "").trim()
         if (text.isEmpty()) return Result.failure(RuntimeException("朋友圈文案为空"))
 
-        var imagePath: String? = null
-        val needImg = obj.optBoolean("need_image", false)
-        val imgPromptRaw = obj.optString("image_prompt", "").trim()
-        val imgType = obj.optString("image_type", "SCENE").trim().uppercase()
-        if (imgProvider != null && needImg && imgPromptRaw.isNotEmpty()) {
-            val finalPrompt = if (imgType == "SELF" && fresh.appearance.isNotBlank()) {
-                "${fresh.appearance.trim()}, $imgPromptRaw"
-            } else imgPromptRaw
-            imagePath = ImageGenClient.generate(ctx, imgProvider, finalPrompt).getOrNull()?.absolutePath
+        val generatedPaths = mutableListOf<String>()
+        val needImg = obj.optBoolean("need_image", imgMode == 1)
+        val allowImgNow = imgProvider != null && (imgMode == 1 || (imgMode == 2 && needImg))
+        if (allowImgNow && imgProvider != null) {
+            val specs = mutableListOf<Pair<String, String>>()
+            val imgArr = obj.optJSONArray("images")
+            if (imgArr != null) {
+                for (i in 0 until minOf(imgArr.length(), maxImgCount)) {
+                    val o = imgArr.optJSONObject(i) ?: continue
+                    val t = o.optString("type", "SCENE").trim().uppercase()
+                    val p = o.optString("prompt", "").trim()
+                    if (p.isNotEmpty()) specs.add(t to p)
+                }
+            }
+            if (specs.isEmpty()) {
+                val fallbackPrompt = obj.optString("image_prompt", "").trim()
+                val fallbackType = obj.optString("image_type", "SCENE").trim().uppercase()
+                if (fallbackPrompt.isNotEmpty()) specs.add(fallbackType to fallbackPrompt)
+            }
+            for ((imgType, rawPrompt) in specs.take(maxImgCount)) {
+                val finalPrompt = ImageGenClient.buildRealisticPhotoPrompt(
+                    isSelfie = (imgType == "SELF"),
+                    appearance = fresh.appearance,
+                    desc = rawPrompt
+                )
+                ImageGenClient.generate(ctx, imgProvider, finalPrompt).getOrNull()?.absolutePath?.let {
+                    generatedPaths.add(it)
+                }
+            }
         }
+        val encodedImages = MomentPost.encodeImagePaths(generatedPaths)
 
         val post = db.insertMoment(
             MomentPost(
@@ -140,16 +169,16 @@ ${if (!force) "4. 如果你觉得此刻没有特别想分享的内容，可以�
                 authorName = fresh.name,
                 authorAvatar = fresh.avatarPath,
                 text = text,
-                imagePath = imagePath
+                imagePath = encodedImages
             )
         )
         db.recordMomentSent(fresh.id, ScheduleEngine.todayStr())
         Prefs.setMomentsUnread(true)
 
-        // 将发朋友圈的行为和内容写入角色长期记忆（含向量化），让角色自己知道
+        // 将发星圈的行为和内容写入角色长期记忆（含向量化），让角色自己知道
         val dateTag = ScheduleEngine.todayStr()
-        val memContent = "${dateTag} 我发了一条朋友圈：「$text」" +
-            if (imagePath != null) "（并配了一张照片）" else ""
+        val memContent = "${dateTag} 我发了一条星圈动态：「$text」" +
+            if (generatedPaths.isNotEmpty()) "（并配了${generatedPaths.size}张照片）" else ""
         writeMomentMemory(ctx, fresh.id, memContent, "发朋友圈动态,${fresh.name}的朋友圈分享,${text.take(12)}", 6)
 
         Log.i(TAG, "[${fresh.name}] 发布了新朋友圈：${text.take(30)}")
@@ -246,12 +275,13 @@ ${if (!force) "4. 如果你觉得此刻没有特别想分享的内容，可以�
 请决定是否点赞，以及是否留一条简短自然的评论（5~40字）。只输出 JSON：
 {"like": true, "comment": "自然简短的评论，不想评论则填空字符串"}
                     """.trimIndent()
-                    val user = "好友「${Prefs.myName()}」的朋友圈文案：${moment.text}" +
-                        if (!moment.imagePath.isNullOrBlank()) "\n（附带了一张图片）" else ""
+                    val firstImg = moment.imagePaths().firstOrNull()
+                    val user = "好友「${Prefs.myName()}」的星圈文案：${moment.text}" +
+                        if (!firstImg.isNullOrBlank()) "\n（附带了照片）" else ""
 
                     val raw = LlmClient.chat(
                         llm,
-                        listOf(LlmMessage("system", sys), LlmMessage("user", user, moment.imagePath)),
+                        listOf(LlmMessage("system", sys), LlmMessage("user", user, firstImg)),
                         temperatureOverride = 0.8f,
                         maxTokensOverride = 200
                     ).getOrNull().orEmpty()

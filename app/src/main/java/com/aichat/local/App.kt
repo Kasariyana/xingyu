@@ -53,6 +53,7 @@ class App : Application() {
                 resumedCount++
                 currentActivityRef = WeakReference(a)
                 ThemeManager.applyToActivity(a)
+                a.window?.decorView?.post { ThemeManager.applyToActivity(a) }
                 if (wasBg) ProactiveEngine.tickAsync(applicationContext)
                 if (pendingNotifPermRequest && a !is OnboardingActivity) {
                     pendingNotifPermRequest = false

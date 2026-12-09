@@ -11,19 +11,23 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.net.URLEncoder
+import java.util.concurrent.atomic.AtomicInteger
 
 data class SearchHit(val title: String, val url: String, val snippet: String)
 
 /**
- * 联网搜索工具客户端：兼容 Tavily 与 SearXNG，并支持用 LLM 将检索结果总结为精炼信息注入提示词。
+ * 联网搜索工具客户端：兼容 Tavily（支持多 Key 轮询与容错切换）与 SearXNG（支持 API Key），
+ * 并支持用 LLM 将检索结果总结为精炼信息注入提示词。
  */
 object WebSearchClient {
+
+    private val tavilyCursor = AtomicInteger(0)
 
     fun isConfigured(): Boolean {
         return if (Prefs.searchEngine() == "searxng") {
             Prefs.searxngUrl().isNotBlank()
         } else {
-            Prefs.tavilyApiKey().isNotBlank()
+            Prefs.tavilyApiKeysList().isNotEmpty()
         }
     }
 
@@ -42,11 +46,16 @@ object WebSearchClient {
         if (base.isBlank()) return Result.failure(IllegalStateException("请先配置 SearXNG 地址"))
         val encoded = URLEncoder.encode(query, "UTF-8")
         val url = if (base.endsWith("/search")) "$base?q=$encoded&format=json" else "$base/search?q=$encoded&format=json"
-        val req = Request.Builder()
+        val rb = Request.Builder()
             .url(url)
             .header("Accept", "application/json")
             .get()
-            .build()
+        val sKey = Prefs.searxngApiKey().trim()
+        if (sKey.isNotBlank()) {
+            rb.header("Authorization", "Bearer $sKey")
+            rb.header("X-API-Key", sKey)
+        }
+        val req = rb.build()
         return try {
             App.http.newCall(req).execute().use { resp ->
                 val raw = resp.body?.string().orEmpty()
@@ -72,43 +81,55 @@ object WebSearchClient {
     }
 
     private fun searchTavily(query: String, maxResults: Int): Result<List<SearchHit>> {
-        val apiKey = Prefs.tavilyApiKey().trim()
-        if (apiKey.isBlank()) return Result.failure(IllegalStateException("请先配置 Tavily API Key"))
+        val keys = Prefs.tavilyApiKeysList()
+        if (keys.isEmpty()) return Result.failure(IllegalStateException("请先配置 Tavily API Key"))
         val url = Prefs.tavilyBaseUrl().trim().ifBlank { "https://api.tavily.com/search" }
-        val body = JSONObject()
-            .put("api_key", apiKey)
-            .put("query", query)
-            .put("max_results", maxResults.coerceIn(1, 15))
-            .put("search_depth", "basic")
-            .put("include_answer", false)
+        val startIdx = (tavilyCursor.getAndIncrement() and 0x7FFFFFFF) % keys.size
+        var lastErr: Exception? = null
 
-        val req = Request.Builder()
-            .url(url)
-            .header("Content-Type", "application/json")
-            .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
-            .build()
-        return try {
-            App.http.newCall(req).execute().use { resp ->
-                val raw = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) return Result.failure(RuntimeException("Tavily 错误 (${resp.code}): ${raw.take(160)}"))
-                val arr = JSONObject(raw).optJSONArray("results")
-                val out = mutableListOf<SearchHit>()
-                if (arr != null) {
-                    for (i in 0 until minOf(arr.length(), maxResults)) {
-                        val o = arr.optJSONObject(i) ?: continue
-                        val title = o.optString("title").trim()
-                        val link = o.optString("url").trim()
-                        val content = o.optString("content").trim()
-                        if (title.isNotEmpty() || content.isNotEmpty()) {
-                            out.add(SearchHit(title, link, content.take(400)))
+        for (attempt in keys.indices) {
+            val apiKey = keys[(startIdx + attempt) % keys.size]
+            val body = JSONObject()
+                .put("api_key", apiKey)
+                .put("query", query)
+                .put("max_results", maxResults.coerceIn(1, 15))
+                .put("search_depth", "basic")
+                .put("include_answer", false)
+
+            val req = Request.Builder()
+                .url(url)
+                .header("Content-Type", "application/json")
+                .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            try {
+                App.http.newCall(req).execute().use { resp ->
+                    val raw = resp.body?.string().orEmpty()
+                    if (!resp.isSuccessful) {
+                        lastErr = RuntimeException("Tavily 错误 (${resp.code}): ${raw.take(160)}")
+                        // 遇到限流/鉴权/服务端异常且还有备用 Key 时自动轮询下一个
+                        if (attempt + 1 < keys.size) return@use
+                        return Result.failure(lastErr!!)
+                    }
+                    val arr = JSONObject(raw).optJSONArray("results")
+                    val out = mutableListOf<SearchHit>()
+                    if (arr != null) {
+                        for (i in 0 until minOf(arr.length(), maxResults)) {
+                            val o = arr.optJSONObject(i) ?: continue
+                            val title = o.optString("title").trim()
+                            val link = o.optString("url").trim()
+                            val content = o.optString("content").trim()
+                            if (title.isNotEmpty() || content.isNotEmpty()) {
+                                out.add(SearchHit(title, link, content.take(400)))
+                            }
                         }
                     }
+                    return Result.success(out)
                 }
-                Result.success(out)
+            } catch (e: Exception) {
+                lastErr = e
             }
-        } catch (e: Exception) {
-            Result.failure(e)
         }
+        return Result.failure(lastErr ?: RuntimeException("Tavily 搜索失败"))
     }
 
     /**

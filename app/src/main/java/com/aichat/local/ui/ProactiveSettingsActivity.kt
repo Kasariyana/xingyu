@@ -35,6 +35,7 @@ class ProactiveSettingsActivity : AppCompatActivity() {
     private lateinit var tvCooldown: TextView
     private lateinit var tvDailyLimit: TextView
     private lateinit var tvTodayStat: TextView
+    private lateinit var tvProactivePromptHint: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,6 +52,21 @@ class ProactiveSettingsActivity : AppCompatActivity() {
         tvCooldown = findViewById(R.id.tvCooldown)
         tvDailyLimit = findViewById(R.id.tvDailyLimit)
         tvTodayStat = findViewById(R.id.tvTodayStat)
+        tvProactivePromptHint = findViewById(R.id.tvProactivePromptHint)
+
+        findViewById<View>(R.id.rowProactivePrompt).setOnClickListener {
+            ModernSheet.showPromptEditor(
+                ctx = this,
+                title = "编辑主动对话提示词",
+                currentText = com.aichat.local.data.Prefs.proactivePrompt(charId),
+                defaultText = com.aichat.local.data.Prefs.DEFAULT_PROACTIVE_PROMPT,
+                hint = "支持 {my_name} 占位符..."
+            ) { updated ->
+                com.aichat.local.data.Prefs.setProactivePrompt(charId, updated)
+                refresh()
+                Toast.makeText(this, "已保存主动对话提示词", Toast.LENGTH_SHORT).show()
+            }
+        }
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
         swProactive.setOnCheckedChangeListener { _, checked ->
@@ -137,6 +153,8 @@ class ProactiveSettingsActivity : AppCompatActivity() {
         tvDailyLimit.text = "${c.proactiveDailyLimit} 次 / 天"
         val sentToday = if (c.proactiveSentDate == ScheduleEngine.todayStr()) c.proactiveSentToday else 0
         tvTodayStat.text = "今日已主动发起 $sentToday / ${c.proactiveDailyLimit} 次（受全局免打扰时段与睡眠状态保护）"
+        val isDef = com.aichat.local.data.Prefs.proactivePrompt(charId).trim() == com.aichat.local.data.Prefs.DEFAULT_PROACTIVE_PROMPT.trim()
+        tvProactivePromptHint.text = if (isDef) "默认 · 点击编辑" else "已自定义 · 点击编辑"
         binding = false
     }
 }

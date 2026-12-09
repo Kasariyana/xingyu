@@ -23,7 +23,8 @@ class ReplySettingsActivity : AppCompatActivity() {
     private lateinit var tvCreatorModel: TextView
     private lateinit var tvDnd: TextView
     private lateinit var tvPadGuard: TextView
-    private lateinit var tvLifeModel: TextView
+    private lateinit var tvScheduleModel: TextView
+    private lateinit var tvProactiveModel: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,10 +56,12 @@ class ReplySettingsActivity : AppCompatActivity() {
 
         tvDnd = findViewById(R.id.tvDnd)
         tvPadGuard = findViewById(R.id.tvPadGuard)
-        tvLifeModel = findViewById(R.id.tvLifeModel)
+        tvScheduleModel = findViewById(R.id.tvScheduleModel)
+        tvProactiveModel = findViewById(R.id.tvProactiveModel)
         findViewById<View>(R.id.rowDnd).setOnClickListener { editDndDialog() }
         findViewById<View>(R.id.rowPadGuard).setOnClickListener { editPadGuardDialog() }
-        findViewById<View>(R.id.rowLifeModel).setOnClickListener { pickLifeModel() }
+        findViewById<View>(R.id.rowScheduleModel).setOnClickListener { pickScheduleModel() }
+        findViewById<View>(R.id.rowProactiveModel).setOnClickListener { pickProactiveModel() }
     }
 
     override fun onResume() {
@@ -84,7 +87,8 @@ class ReplySettingsActivity : AppCompatActivity() {
             String.format("%02d:00 - %02d:00", Prefs.dndStartHour(), Prefs.dndEndHour())
         } else "已关闭"
         tvPadGuard.text = String.format("半衰%.1fh · 步长≤%.2f", Prefs.padDecayHours(), Prefs.padMaxStep())
-        tvLifeModel.text = db.formatProviderSpec(Prefs.lifeEngineProviderId(), "跟随角色 LLM")
+        tvScheduleModel.text = db.formatProviderSpec(Prefs.scheduleProviderId(), "跟随角色 LLM")
+        tvProactiveModel.text = db.formatProviderSpec(Prefs.proactiveProviderId(), "跟随角色 LLM")
     }
 
     private fun editSplitDelayDialog() {
@@ -237,16 +241,30 @@ class ReplySettingsActivity : AppCompatActivity() {
         }
     }
 
-    private fun pickLifeModel() {
+    private fun pickScheduleModel() {
         val labels = mutableListOf("跟随角色自身 LLM")
         val ids = mutableListOf("")
         for ((spec, label) in AppDatabase.get(this).listSelectableModels(ProviderKind.LLM)) {
             ids.add(spec)
             labels.add(label)
         }
-        val cur = ids.indexOf(Prefs.lifeEngineProviderId()).coerceAtLeast(0)
-        ModernSheet.showSingleChoice(this, "选择日程与主动对话专用模型", labels.toTypedArray(), cur) { w ->
-            Prefs.setLifeEngineProviderId(ids[w])
+        val cur = ids.indexOf(Prefs.scheduleProviderId()).coerceAtLeast(0)
+        ModernSheet.showSingleChoice(this, "选择日程生成专用模型", labels.toTypedArray(), cur) { w ->
+            Prefs.setScheduleProviderId(ids[w])
+            refresh()
+        }
+    }
+
+    private fun pickProactiveModel() {
+        val labels = mutableListOf("跟随角色自身 LLM")
+        val ids = mutableListOf("")
+        for ((spec, label) in AppDatabase.get(this).listSelectableModels(ProviderKind.LLM)) {
+            ids.add(spec)
+            labels.add(label)
+        }
+        val cur = ids.indexOf(Prefs.proactiveProviderId()).coerceAtLeast(0)
+        ModernSheet.showSingleChoice(this, "选择主动对话专用模型", labels.toTypedArray(), cur) { w ->
+            Prefs.setProactiveProviderId(ids[w])
             refresh()
         }
     }

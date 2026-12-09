@@ -23,7 +23,8 @@ class MemorySettingsActivity : AppCompatActivity() {
     private lateinit var tvSummaryModel: TextView
     private lateinit var etTriggerTurns: EditText
     private lateinit var etKeywordCount: EditText
-    private lateinit var etPrompt: EditText
+    private lateinit var tvSummaryPromptHint: TextView
+    private var editingSummaryPrompt: String = ""
     private lateinit var etWVec: EditText
     private lateinit var etWKw: EditText
     private lateinit var etWImp: EditText
@@ -50,7 +51,7 @@ class MemorySettingsActivity : AppCompatActivity() {
         tvSummaryModel = findViewById(R.id.tvSummaryModel)
         etTriggerTurns = findViewById(R.id.etTriggerTurns)
         etKeywordCount = findViewById(R.id.etKeywordCount)
-        etPrompt = findViewById(R.id.etPrompt)
+        tvSummaryPromptHint = findViewById(R.id.tvSummaryPromptHint)
         etWVec = findViewById(R.id.etWVec)
         etWKw = findViewById(R.id.etWKw)
         etWImp = findViewById(R.id.etWImp)
@@ -72,7 +73,8 @@ class MemorySettingsActivity : AppCompatActivity() {
 
         etTriggerTurns.setText(Prefs.memoryTriggerTurns().toString())
         etKeywordCount.setText(Prefs.memoryKeywordCount().toString())
-        etPrompt.setText(Prefs.memorySummaryPrompt())
+        editingSummaryPrompt = Prefs.memorySummaryPrompt()
+        refreshPromptHint()
 
         etWVec.setText(Prefs.weightVector().toString())
         etWKw.setText(Prefs.weightKeyword().toString())
@@ -125,11 +127,25 @@ class MemorySettingsActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
         findViewById<View>(R.id.btnSave).setOnClickListener { save() }
-        findViewById<View>(R.id.btnResetPrompt).setOnClickListener {
-            etPrompt.setText(Prefs.DEFAULT_SUMMARY_PROMPT)
-            Toast.makeText(this, "已恢复默认总结提示词", Toast.LENGTH_SHORT).show()
+        findViewById<View>(R.id.rowEditSummaryPrompt).setOnClickListener {
+            ModernSheet.showPromptEditor(
+                ctx = this,
+                title = "编辑记忆总结提示词",
+                currentText = editingSummaryPrompt,
+                defaultText = Prefs.DEFAULT_SUMMARY_PROMPT,
+                hint = "支持 {keyword_count} 占位符..."
+            ) { updated ->
+                editingSummaryPrompt = updated
+                refreshPromptHint()
+                Toast.makeText(this, "已更新总结提示词（记得点击右上角保存）", Toast.LENGTH_SHORT).show()
+            }
         }
         tvSummaryModel.setOnClickListener { pickSummaryModel() }
+    }
+
+    private fun refreshPromptHint() {
+        val isDef = editingSummaryPrompt.trim() == Prefs.DEFAULT_SUMMARY_PROMPT.trim()
+        tvSummaryPromptHint.text = if (isDef) "默认 · 点击编辑" else "已自定义 · 点击编辑"
     }
 
     private fun updateSummaryModelLabel() {
@@ -155,7 +171,7 @@ class MemorySettingsActivity : AppCompatActivity() {
         Prefs.setMemorySummaryProviderId(selectedSummaryProviderId)
         Prefs.setMemoryTriggerTurns(etTriggerTurns.text.toString().toIntOrNull() ?: 6)
         Prefs.setMemoryKeywordCount(etKeywordCount.text.toString().toIntOrNull() ?: 5)
-        Prefs.setMemorySummaryPrompt(etPrompt.text.toString().trim().ifEmpty { Prefs.DEFAULT_SUMMARY_PROMPT })
+        Prefs.setMemorySummaryPrompt(editingSummaryPrompt.trim().ifEmpty { Prefs.DEFAULT_SUMMARY_PROMPT })
 
         Prefs.setWeightVector(etWVec.text.toString().toFloatOrNull() ?: 0.50f)
         Prefs.setWeightKeyword(etWKw.text.toString().toFloatOrNull() ?: 0.15f)

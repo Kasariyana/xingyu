@@ -23,9 +23,19 @@
 
                 <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginHorizontal="16dp" android:background="@color/wx_divider" />
 
-                <LinearLayout android:layout_width="match_parent" android:layout_height="54dp" android:gravity="center_vertical" android:paddingHorizontal="16dp">
-                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="发星圈时自动配图" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
-                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swMomentsImage" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                <LinearLayout android:id="@+id/rowMomentsImgMode" android:layout_width="match_parent" android:layout_height="54dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="星圈自动配图" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <TextView android:id="@+id/tvMomentsImgMode" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="关闭" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/boxMomentsImgCount" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingBottom="14dp" android:visibility="gone">
+                    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginBottom="12dp" android:background="@color/wx_divider" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="单条动态最多配图数量" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                        <TextView android:id="@+id/tvMomentsImgCount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1 张" android:textColor="@color/wx_text_primary" android:textSize="13sp" android:textStyle="bold" />
+                    </LinearLayout>
+                    <SeekBar android:id="@+id/sbMomentsImgCount" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:max="8" />
                 </LinearLayout>
             </LinearLayout>
 

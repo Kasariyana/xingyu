@@ -26,6 +26,7 @@ class SearchConfigActivity : AppCompatActivity() {
     private lateinit var etTavilyUrl: EditText
     private lateinit var etTavilyKey: EditText
     private lateinit var etSearxngUrl: EditText
+    private lateinit var etSearxngKey: EditText
     private lateinit var etMaxResults: EditText
 
     private var engine = "tavily"
@@ -42,6 +43,7 @@ class SearchConfigActivity : AppCompatActivity() {
         etTavilyUrl = findViewById(R.id.etTavilyUrl)
         etTavilyKey = findViewById(R.id.etTavilyKey)
         etSearxngUrl = findViewById(R.id.etSearxngUrl)
+        etSearxngKey = findViewById(R.id.etSearxngKey)
         etMaxResults = findViewById(R.id.etMaxResults)
 
         engine = Prefs.searchEngine()
@@ -49,6 +51,7 @@ class SearchConfigActivity : AppCompatActivity() {
         etTavilyUrl.setText(Prefs.tavilyBaseUrl())
         etTavilyKey.setText(Prefs.tavilyApiKey())
         etSearxngUrl.setText(Prefs.searxngUrl())
+        etSearxngKey.setText(Prefs.searxngApiKey())
         etMaxResults.setText(Prefs.searchMaxResults().toString())
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
@@ -74,6 +77,7 @@ class SearchConfigActivity : AppCompatActivity() {
         Prefs.setTavilyBaseUrl(etTavilyUrl.text.toString())
         Prefs.setTavilyApiKey(etTavilyKey.text.toString())
         Prefs.setSearxngUrl(etSearxngUrl.text.toString())
+        Prefs.setSearxngApiKey(etSearxngKey.text.toString())
         Prefs.setSearchMaxResults(etMaxResults.text.toString().toIntOrNull() ?: 5)
         Prefs.setSearchSummaryProviderId(summaryProviderId)
     }

@@ -289,6 +289,7 @@ object ModernSheet {
             }
         })
         root.addView(btnRow)
+        ThemeManager.applyToView(root)
 
         dlg.setContentView(root)
         dlg.window?.apply {
@@ -397,6 +398,7 @@ object ModernSheet {
             }
         })
         root.addView(btnRow)
+        ThemeManager.applyToView(root)
 
         dlg.setContentView(root)
         dlg.window?.apply {
@@ -405,6 +407,48 @@ object ModernSheet {
         }
         dlg.show()
         return dlg
+    }
+
+    /**
+     * 统一主题风格的多行提示词编辑弹窗（支持恢复默认）。
+     */
+    fun showPromptEditor(
+        ctx: Context,
+        title: String,
+        currentText: String,
+        defaultText: String,
+        hint: String = "输入自定义提示词...",
+        onSave: (String) -> Unit
+    ) {
+        val d = ctx.resources.displayMetrics.density
+        val textPrimary = ContextCompat.getColor(ctx, R.color.wx_text_primary)
+        val textSecondary = ContextCompat.getColor(ctx, R.color.wx_text_secondary)
+        val et = android.widget.EditText(ctx).apply {
+            setText(currentText)
+            this.hint = hint
+            gravity = Gravity.TOP or Gravity.START
+            setBackgroundResource(R.drawable.bg_input_box)
+            setTextColor(textPrimary)
+            setHintTextColor(textSecondary)
+            textSize = 13f
+            setLineSpacing(3 * d, 1.05f)
+            setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (ctx.resources.displayMetrics.heightPixels * 0.42f).toInt()
+            )
+        }
+        showCustomView(
+            ctx = ctx,
+            title = title,
+            contentView = et,
+            positiveText = "保存",
+            negativeText = "取消",
+            neutralText = "恢复默认",
+            onNeutral = { onSave(defaultText) }
+        ) {
+            onSave(et.text.toString().trim().ifEmpty { defaultText })
+        }
     }
 
     private fun addHandle(ctx: Context, root: LinearLayout, dividerColor: Int, d: Float) {

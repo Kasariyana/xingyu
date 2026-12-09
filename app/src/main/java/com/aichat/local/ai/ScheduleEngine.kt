@@ -30,11 +30,21 @@ object ScheduleEngine {
     fun currentHour(nowMs: Long = System.currentTimeMillis()): Int =
         Calendar.getInstance().apply { timeInMillis = nowMs }.get(Calendar.HOUR_OF_DAY)
 
-    fun resolveLifeLlm(db: AppDatabase, ch: Character): ProviderConfig? {
-        val pid = Prefs.lifeEngineProviderId()
+    fun resolveScheduleLlm(db: AppDatabase, ch: Character): ProviderConfig? {
+        val charPid = Prefs.characterScheduleProviderId(ch.id)
+        if (charPid.isNotBlank()) db.resolveProviderSpec(charPid)?.let { return it }
+        val globalPid = Prefs.scheduleProviderId()
+        if (globalPid.isNotBlank()) db.resolveProviderSpec(globalPid)?.let { return it }
+        return ChatEngine.resolveLlm(db, ch)
+    }
+
+    fun resolveProactiveLlm(db: AppDatabase, ch: Character): ProviderConfig? {
+        val pid = Prefs.proactiveProviderId()
         if (pid.isNotBlank()) db.resolveProviderSpec(pid)?.let { return it }
         return ChatEngine.resolveLlm(db, ch)
     }
+
+    fun resolveLifeLlm(db: AppDatabase, ch: Character): ProviderConfig? = resolveProactiveLlm(db, ch)
 
     /**
      * 确保角色拥有今天的日程表（若尚未生成或强制重生成，则调用 LLM 生成并入库）。
@@ -46,7 +56,7 @@ object ScheduleEngine {
         if (!forceRegen && existing.isNotEmpty()) {
             return Result.success(existing)
         }
-        val llm = resolveLifeLlm(db, ch)
+        val llm = resolveScheduleLlm(db, ch)
             ?: return Result.failure(IllegalStateException("请先配置至少一个 LLM 供应商"))
 
         val cal = Calendar.getInstance()
@@ -61,24 +71,7 @@ object ScheduleEngine {
             .take(3)
         val memBlock = if (todayAppointments.isEmpty()) "（今天暂无与他人的明确约定）" else todayAppointments.joinToString("\n") { "- ${it.content}" }
 
-        val sysPrompt = """
-你是角色日常作息规划师。请根据角色人设、今天日期与星期，为角色生成今天完整 0~24 时的个人生活日程表（8~12 个连续时段，必须完整覆盖 0 到 24 点，不能有空缺）。
-
-【核心原则（必须遵守）】
-1. 日程是角色自己独立的日常生活（睡眠、洗漱、通勤、工作/学习、三餐、运动、兴趣爱好、独处放松、购物家务等）。
-2. 每条 `activity` 描述要**具体生动、有画面感与人设特色**（12~30字，写出具体在做什么、吃什么或在哪里，例如“在书桌前整理项目方案顺手泡杯手冲咖啡”“去楼下便利店买饭团和冰美式”“戴降噪耳机散步听播客”），避免“工作”“休息”“吃饭”这类空洞笼统的词。
-3. 严禁主动编造和「$myName」聊天、发消息、约会、看电影、一起吃饭等互动安排；除非下方【今日明确约定】里确实写明了今天的约定，否则不要把「$myName」写进日程！
-4. availability 只能取以下三个值之一：
-- SLEEPING：睡眠/午睡（期间不回复，醒来才回）
-- BUSY：上班/上课/开会/专心做事（期间延迟回复）
-- FREE：空闲/休息/刷手机/吃饭摸鱼（期间即时回复）
-
-严格只输出 JSON 数组，不要输出任何额外文字或 markdown 代码块：
-[
-  {"start_hour": 0, "end_hour": 7, "activity": "睡觉", "availability": "SLEEPING", "mood_hint": "安稳熟睡"},
-  {"start_hour": 7, "end_hour": 9, "activity": "起床洗漱吃早饭并通勤", "availability": "FREE", "mood_hint": "刚醒略困"}
-]
-        """.trimIndent()
+        val sysPrompt = Prefs.schedulePrompt(ch.id).replace("{my_name}", myName)
 
         val userPrompt = buildString {
             append("【今天日期】$today ($weekday)\n")

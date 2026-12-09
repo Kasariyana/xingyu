@@ -67,15 +67,10 @@ class GeneralSettingsActivity : AppCompatActivity() {
         val tvTheme = findViewById<TextView>(R.id.tvTheme)
         tvTheme.text = themeNames[Prefs.themeMode()]
         findViewById<View>(R.id.rowTheme).setOnClickListener {
-            AlertDialog.Builder(this)
-                .setTitle("深色模式")
-                .setSingleChoiceItems(themeNames, Prefs.themeMode()) { d, w ->
-                    Prefs.setThemeMode(w)
-                    tvTheme.text = themeNames[w]
-                    d.dismiss()
-                }
-                .setNegativeButton("取消", null)
-                .show()
+            ModernSheet.showSingleChoice(this, "深色模式", themeNames, Prefs.themeMode()) { w ->
+                Prefs.setThemeMode(w)
+                tvTheme.text = themeNames[w]
+            }
         }
 
         val swNotify = findViewById<SwitchCompat>(R.id.swNotify)
@@ -109,10 +104,6 @@ class GeneralSettingsActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.rowImportConfig).setOnClickListener {
             importLauncher.launch(arrayOf("application/json", "*/*"))
-        }
-
-        findViewById<View>(R.id.rowAbout).setOnClickListener {
-            ThemedDialogs.showAboutDialog(this)
         }
     }
 

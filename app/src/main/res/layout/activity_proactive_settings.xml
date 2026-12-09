@@ -52,6 +52,14 @@
                 <SeekBar android:id="@+id/sbDailyLimit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:max="14" />
 
                 <TextView android:id="@+id/tvTodayStat" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textColor="@color/wx_text_hint" android:textSize="12sp" />
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginTop="12dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:id="@+id/rowProactivePrompt" android:layout_width="match_parent" android:layout_height="46dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="主动对话提示词" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+                    <TextView android:id="@+id/tvProactivePromptHint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="默认 · 点击编辑" android:textColor="@color/wx_text_secondary" android:textSize="12.5sp" />
+                    <ImageView android:layout_width="14dp" android:layout_height="14dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" />
+                </LinearLayout>
             </LinearLayout>
 
             <TextView

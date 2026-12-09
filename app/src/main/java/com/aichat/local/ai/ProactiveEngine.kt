@@ -96,7 +96,7 @@ object ProactiveEngine {
     fun triggerProactiveOnce(ctx: Context, ch: Character, force: Boolean): Result<String> {
         val db = AppDatabase.get(ctx)
         val fresh = db.getCharacter(ch.id) ?: return Result.failure(IllegalStateException("角色不存在"))
-        val llm = ScheduleEngine.resolveLifeLlm(db, fresh)
+        val llm = ScheduleEngine.resolveProactiveLlm(db, fresh)
             ?: return Result.failure(IllegalStateException("请先配置至少一个 LLM 供应商"))
 
         val today = ScheduleEngine.todayStr()

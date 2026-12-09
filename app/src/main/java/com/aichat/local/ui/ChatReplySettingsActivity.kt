@@ -33,6 +33,7 @@ class ChatReplySettingsActivity : AppCompatActivity() {
     private lateinit var swImageGen: SwitchCompat
     private lateinit var tvImageFreq: TextView
     private lateinit var swWebSearch: SwitchCompat
+    private lateinit var swSkillsTool: SwitchCompat
     private var binding = false
 
     private val freqLabels = arrayOf("仅用户要求时", "适中（自然偶尔分享）", "积极（经常配图分享）")
@@ -53,6 +54,7 @@ class ChatReplySettingsActivity : AppCompatActivity() {
         swImageGen = findViewById(R.id.swImageGen)
         tvImageFreq = findViewById(R.id.tvImageFreq)
         swWebSearch = findViewById(R.id.swWebSearch)
+        swSkillsTool = findViewById(R.id.swSkillsTool)
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
         findViewById<View>(R.id.rowSplitMode).setOnClickListener {
@@ -144,6 +146,10 @@ class ChatReplySettingsActivity : AppCompatActivity() {
             db.setToolConfig(charId, c.imageGenEnabled, c.imageGenFreq, checked)
             refresh()
         }
+        swSkillsTool.setOnCheckedChangeListener { _, checked ->
+            if (binding) return@setOnCheckedChangeListener
+            com.aichat.local.data.Prefs.setSkillsToolEnabled(charId, checked)
+        }
     }
 
     override fun onResume() {
@@ -166,6 +172,7 @@ class ChatReplySettingsActivity : AppCompatActivity() {
         swImageGen.isChecked = c.imageGenEnabled
         tvImageFreq.text = freqLabels[c.imageGenFreq.coerceIn(0, 2)]
         swWebSearch.isChecked = c.webSearchEnabled
+        swSkillsTool.isChecked = com.aichat.local.data.Prefs.skillsToolEnabled(charId)
         binding = false
     }
 

@@ -2,13 +2,18 @@ package com.aichat.local.ui
 
 import android.app.Activity
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
+import android.widget.CheckBox
+import android.widget.RadioButton
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.widget.CompoundButtonCompat
 import com.aichat.local.R
 import com.aichat.local.data.Prefs
 import org.json.JSONArray
@@ -114,15 +119,38 @@ object ThemeManager {
 
     fun applySwitch(sw: SwitchCompat) {
         val c = accent()
+        val isNight = (sw.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val offTrack = if (isNight) Color.parseColor("#525660") else Color.parseColor("#CCCCCC")
         val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
         sw.thumbTintList = ColorStateList(states, intArrayOf(Color.WHITE, Color.WHITE))
-        sw.trackTintList = ColorStateList(states, intArrayOf(c, Color.parseColor("#CCCCCC")))
+        sw.trackTintList = ColorStateList(states, intArrayOf(c, offTrack))
+    }
+
+    fun applyNativeSwitch(sw: Switch) {
+        val c = accent()
+        val isNight = (sw.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val offTrack = if (isNight) Color.parseColor("#525660") else Color.parseColor("#CCCCCC")
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        sw.thumbTintList = ColorStateList(states, intArrayOf(Color.WHITE, Color.WHITE))
+        sw.trackTintList = ColorStateList(states, intArrayOf(c, offTrack))
     }
 
     fun applySeekBar(sb: SeekBar) {
         val c = accent()
+        val softBg = Color.argb(64, Color.red(c), Color.green(c), Color.blue(c))
         sb.progressTintList = ColorStateList.valueOf(c)
+        sb.secondaryProgressTintList = ColorStateList.valueOf(c)
+        sb.progressBackgroundTintList = ColorStateList.valueOf(softBg)
         sb.thumbTintList = ColorStateList.valueOf(c)
+        sb.splitTrack = false
+    }
+
+    fun applyCheckable(btn: android.widget.CompoundButton) {
+        val c = accent()
+        val isNight = (btn.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val off = if (isNight) Color.parseColor("#7A808D") else Color.parseColor("#888888")
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        CompoundButtonCompat.setButtonTintList(btn, ColorStateList(states, intArrayOf(c, off)))
     }
 
     private val PRIMARY_BTN_IDS = setOf(
@@ -134,21 +162,28 @@ object ThemeManager {
     private val ACCENT_TEXT_IDS = setOf(
         R.id.btnTest, R.id.btnFetchModels, R.id.btnPickDate, R.id.btnPickVoice,
         R.id.btnImportTavern, R.id.tvAssistantModel, R.id.tvStatVec,
-        R.id.btnTestSearch, R.id.tvEngine, R.id.callStatus, R.id.btnResetPrompt
+        R.id.btnTestSearch, R.id.tvEngine, R.id.callStatus
     )
 
     /**
-     * 自动遍历 Activity 视图树，将所有 Switch、SeekBar、主按钮与强调色文字统一到当前主题色。
+     * 自动遍历 Activity 视图树，将所有 Switch、SeekBar、CheckBox、主按钮与强调色文字统一到当前主题色。
      */
     fun applyToActivity(activity: Activity) {
         val root = activity.window?.decorView ?: return
         applyRecursive(root)
     }
 
+    fun applyToView(view: View) {
+        applyRecursive(view)
+    }
+
     private fun applyRecursive(v: View) {
         when (v) {
             is SwitchCompat -> applySwitch(v)
+            is Switch -> applyNativeSwitch(v)
             is SeekBar -> applySeekBar(v)
+            is CheckBox -> applyCheckable(v)
+            is RadioButton -> applyCheckable(v)
         }
         if (v is TextView && v.id in PRIMARY_BTN_IDS) {
             applyPrimaryButton(v, 6f)

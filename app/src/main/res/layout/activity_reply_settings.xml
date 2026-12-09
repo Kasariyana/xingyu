@@ -81,9 +81,17 @@
 
                 <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginHorizontal="16dp" android:background="@color/wx_divider" />
 
-                <LinearLayout android:id="@+id/rowLifeModel" android:layout_width="match_parent" android:layout_height="54dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:paddingHorizontal="16dp">
-                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="日程与主动对话模型" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
-                    <TextView android:id="@+id/tvLifeModel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                <LinearLayout android:id="@+id/rowScheduleModel" android:layout_width="match_parent" android:layout_height="54dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="日程生成模型" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <TextView android:id="@+id/tvScheduleModel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginHorizontal="16dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:id="@+id/rowProactiveModel" android:layout_width="match_parent" android:layout_height="54dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="主动对话模型" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <TextView android:id="@+id/tvProactiveModel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
                     <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" />
                 </LinearLayout>
             </LinearLayout>

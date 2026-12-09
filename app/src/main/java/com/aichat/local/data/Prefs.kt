@@ -134,11 +134,21 @@ object Prefs {
     fun searxngUrl(): String = sp.getString("searxng_url", "") ?: ""
     fun setSearxngUrl(v: String) = sp.edit().putString("searxng_url", v.trim()).apply()
 
+    fun searxngApiKey(): String = sp.getString("searxng_key", "") ?: ""
+    fun setSearxngApiKey(v: String) = sp.edit().putString("searxng_key", v.trim()).apply()
+
     fun tavilyBaseUrl(): String = sp.getString("tavily_url", "https://api.tavily.com/search") ?: "https://api.tavily.com/search"
     fun setTavilyBaseUrl(v: String) = sp.edit().putString("tavily_url", v.trim().ifBlank { "https://api.tavily.com/search" }).apply()
 
     fun tavilyApiKey(): String = sp.getString("tavily_key", "") ?: ""
     fun setTavilyApiKey(v: String) = sp.edit().putString("tavily_key", v.trim()).apply()
+
+    /** 解析多个 Tavily Key（支持换行、逗号、分号分隔）用于轮询与自动容错切换 */
+    fun tavilyApiKeysList(): List<String> = tavilyApiKey()
+        .split(Regex("[\\r\\n,;]+"))
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
 
     fun searchMaxResults(): Int = sp.getInt("search_max_results", 5)
     fun setSearchMaxResults(v: Int) = sp.edit().putInt("search_max_results", v.coerceIn(1, 15)).apply()
@@ -175,9 +185,96 @@ object Prefs {
     fun setPadMoodBlockEnabled(characterId: String, enabled: Boolean) =
         sp.edit().putBoolean("pad_mood_block_$characterId", enabled).apply()
 
-    /** 日程生成 & 主动对话决策专用 LLM ID（空表示跟随角色 LLM） */
+    /** 日程生成 & 主动对话决策专用 LLM ID（空表示跟随角色 LLM；新版支持分开配置） */
     fun lifeEngineProviderId(): String = sp.getString("life_engine_provider", "") ?: ""
     fun setLifeEngineProviderId(v: String) = sp.edit().putString("life_engine_provider", v).apply()
+
+    fun scheduleProviderId(): String {
+        val v = sp.getString("schedule_provider_id", null)
+        return if (v != null) v else lifeEngineProviderId()
+    }
+    fun setScheduleProviderId(v: String) = sp.edit().putString("schedule_provider_id", v).apply()
+
+    fun proactiveProviderId(): String {
+        val v = sp.getString("proactive_provider_id", null)
+        return if (v != null) v else lifeEngineProviderId()
+    }
+    fun setProactiveProviderId(v: String) = sp.edit().putString("proactive_provider_id", v).apply()
+
+    /** 角色级日程生成专用 LLM（空则回退到全局日程模型 -> 角色自身 LLM） */
+    fun characterScheduleProviderId(characterId: String): String =
+        sp.getString("char_sched_provider_$characterId", "") ?: ""
+    fun setCharacterScheduleProviderId(characterId: String, v: String) =
+        sp.edit().putString("char_sched_provider_$characterId", v).apply()
+
+    /** 日程生成与主动对话自定义提示词（支持 {my_name} 占位符） */
+    val DEFAULT_SCHEDULE_PROMPT = """
+你是角色日常作息规划师。请根据角色人设、今天日期与星期，为角色生成今天完整 0~24 时的个人生活日程表（8~12 个连续时段，必须完整覆盖 0 到 24 点，不能有空缺）。
+
+【核心原则（必须遵守）】
+1. 日程是角色自己独立的日常生活（睡眠、洗漱、通勤、工作/学习、三餐、运动、兴趣爱好、独处放松、购物家务等）。
+2. 每条 `activity` 描述要**具体生动、有画面感与人设特色**（12~30字，写出具体在做什么、吃什么或在哪里，例如“在书桌前整理项目方案顺手泡杯手冲咖啡”“去楼下便利店买饭团和冰美式”“戴降噪耳机散步听播客”），避免“工作”“休息”“吃饭”这类空洞笼统的词。
+3. 严禁主动编造和「{my_name}」聊天、发消息、约会、看电影、一起吃饭等互动安排；除非下方【今日明确约定】里确实写明了今天的约定，否则不要把「{my_name}」写进日程！
+4. availability 只能取以下三个值之一：
+- SLEEPING：睡眠/午睡（期间不回复，醒来才回）
+- BUSY：上班/上课/开会/专心做事（期间延迟回复）
+- FREE：空闲/休息/刷手机/吃饭摸鱼（期间即时回复）
+
+严格只输出 JSON 数组，不要输出任何额外文字或 markdown 代码块：
+[
+  {"start_hour": 0, "end_hour": 7, "activity": "睡觉", "availability": "SLEEPING", "mood_hint": "安稳熟睡"},
+  {"start_hour": 7, "end_hour": 9, "activity": "起床洗漱吃早饭并通勤", "availability": "FREE", "mood_hint": "刚醒略困"}
+]
+    """.trimIndent()
+
+    val DEFAULT_PROACTIVE_PROMPT = """
+【主动联系任务】结合当前时间、你的日程、情绪和记忆，判断此刻是否想主动给{my_name}发消息。如果觉得现在没必要打扰，只输出 `[SKIP]`；如果想聊，直接输出自然简短的微信开场消息（像真人朋友突然想起对方发消息一样，自然随性）。
+    """.trimIndent()
+
+    fun schedulePrompt(characterId: String = ""): String {
+        if (characterId.isNotBlank()) {
+            val per = sp.getString("schedule_prompt_$characterId", null)
+            if (!per.isNullOrBlank()) return per
+        }
+        return sp.getString("schedule_prompt_global", null)?.takeIf { it.isNotBlank() } ?: DEFAULT_SCHEDULE_PROMPT
+    }
+    fun setSchedulePrompt(characterId: String, v: String) {
+        val key = if (characterId.isNotBlank()) "schedule_prompt_$characterId" else "schedule_prompt_global"
+        sp.edit().putString(key, v.trim()).apply()
+    }
+
+    fun proactivePrompt(characterId: String = ""): String {
+        if (characterId.isNotBlank()) {
+            val per = sp.getString("proactive_prompt_$characterId", null)
+            if (!per.isNullOrBlank()) return per
+        }
+        return sp.getString("proactive_prompt_global", null)?.takeIf { it.isNotBlank() } ?: DEFAULT_PROACTIVE_PROMPT
+    }
+    fun setProactivePrompt(characterId: String, v: String) {
+        val key = if (characterId.isNotBlank()) "proactive_prompt_$characterId" else "proactive_prompt_global"
+        sp.edit().putString(key, v.trim()).apply()
+    }
+
+    /** 角色是否允许在 AI 工具调用中使用 Skills（默认开启） */
+    fun skillsToolEnabled(characterId: String): Boolean =
+        sp.getBoolean("skills_tool_enabled_$characterId", true)
+    fun setSkillsToolEnabled(characterId: String, enabled: Boolean) =
+        sp.edit().putBoolean("skills_tool_enabled_$characterId", enabled).apply()
+
+    /** 星圈配图模式：0=关闭, 1=开启(总是配图), 2=随机配图；兼容旧版 momentsWithImage 布尔值 */
+    fun momentsImageMode(characterId: String, legacyWithImage: Boolean): Int {
+        val key = "moments_img_mode_$characterId"
+        return if (sp.contains(key)) sp.getInt(key, 0).coerceIn(0, 2)
+        else if (legacyWithImage) 1 else 0
+    }
+    fun setMomentsImageMode(characterId: String, mode: Int) =
+        sp.edit().putInt("moments_img_mode_$characterId", mode.coerceIn(0, 2)).apply()
+
+    /** 星圈单条动态最大配图数量（1~9，默认 1） */
+    fun momentsImageCount(characterId: String): Int =
+        sp.getInt("moments_img_count_$characterId", 1).coerceIn(1, 9)
+    fun setMomentsImageCount(characterId: String, count: Int) =
+        sp.edit().putInt("moments_img_count_$characterId", count.coerceIn(1, 9)).apply()
 
     /** 朋友圈未读红点标记 */
     fun momentsUnread(): Boolean = sp.getBoolean("moments_unread", false)

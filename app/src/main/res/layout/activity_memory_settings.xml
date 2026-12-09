@@ -37,11 +37,12 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:gravity="center_vertical" android:orientation="horizontal">
-                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="记忆总结提示词" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
-                    <TextView android:id="@+id/btnResetPrompt" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="恢复默认" android:textColor="@color/wx_green" android:textSize="12sp" android:textStyle="bold" />
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginTop="14dp" android:background="@color/wx_divider" />
+                <LinearLayout android:id="@+id/rowEditSummaryPrompt" android:layout_width="match_parent" android:layout_height="48dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="记忆总结提示词" android:textColor="@color/wx_text_primary" android:textSize="14.5sp" />
+                    <TextView android:id="@+id/tvSummaryPromptHint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="点击编辑总结提示词" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <ImageView android:layout_width="14dp" android:layout_height="14dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" />
                 </LinearLayout>
-                <EditText android:id="@+id/etPrompt" android:layout_width="match_parent" android:layout_height="176dp" android:layout_marginTop="6dp" android:background="@drawable/bg_input_box" android:gravity="top|start" android:padding="10dp" android:textColor="@color/wx_text_primary" android:textSize="12sp" />
             </LinearLayout>
 
             <!-- 检索权重卡片 -->

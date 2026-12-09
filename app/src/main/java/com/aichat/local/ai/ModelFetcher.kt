@@ -7,7 +7,10 @@ import org.json.JSONObject
 
 data class FetchedModelInfo(
     val id: String,
-    val supportVision: Boolean
+    val supportVision: Boolean,
+    val supportThinking: Boolean = false,
+    val supportTools: Boolean = true,
+    val supportWebSearch: Boolean = false
 )
 
 /**
@@ -46,7 +49,16 @@ object ModelFetcher {
                     val id = obj.optString("id").ifBlank { obj.optString("name") }.trim()
                     if (id.isEmpty()) return
                     val vision = detectVisionFromRouteJson(obj, id)
-                    map[id] = FetchedModelInfo(id = id, supportVision = vision)
+                    val thinking = detectThinkingFromRouteJson(obj, id)
+                    val tools = detectToolsFromRouteJson(obj, id)
+                    val web = detectWebSearchFromRouteJson(obj, id)
+                    map[id] = FetchedModelInfo(
+                        id = id,
+                        supportVision = vision,
+                        supportThinking = thinking,
+                        supportTools = tools,
+                        supportWebSearch = web
+                    )
                 }
 
                 val data = root.optJSONArray("data")
@@ -139,5 +151,78 @@ object ModelFetcher {
         if (m.contains("llava") || m.contains("pixtral") || m.contains("internvl") || m.contains("minicpm-v") || m.contains("step-1v")) return true
         if (m.contains("grok-2-vision") || m.contains("grok-3") || m.contains("grok-4")) return true
         return false
+    }
+
+    fun detectThinkingFromRouteJson(obj: JSONObject, modelId: String): Boolean {
+        for (k in listOf("reasoning", "thinking", "support_thinking", "supports_reasoning")) {
+            if (obj.has(k)) return obj.optBoolean(k, false)
+        }
+        obj.optJSONObject("capabilities")?.let { cap ->
+            for (k in listOf("reasoning", "thinking", "thought")) {
+                if (cap.has(k)) return cap.optBoolean(k, false)
+            }
+        }
+        obj.optJSONArray("supported_parameters")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val v = arr.optString(i).lowercase()
+                if (v.contains("reasoning") || v.contains("thinking")) return true
+            }
+        }
+        return inferThinkingByModelId(modelId)
+    }
+
+    fun inferThinkingByModelId(modelId: String): Boolean {
+        val m = modelId.lowercase().trim()
+        if (m.isEmpty()) return false
+        if (m.contains("reasoner") || m.contains("thinking") || m.contains("qwq") || m.contains("qvq")) return true
+        if (m.contains("deepseek-r1") || m.contains("r1-") || m.endsWith("-r1") || m.contains("glm-z1")) return true
+        if (Regex("(^|/|-)o[134](-|$)").containsMatchIn(m)) return true
+        if (m.contains("gemini-2.5") || m.contains("claude-3.7") || m.contains("claude-3-7") || m.contains("claude-4") || m.contains("claude-sonnet-4") || m.contains("claude-opus-4")) return true
+        if (m.contains("grok-3-mini")) return true
+        return false
+    }
+
+    fun detectToolsFromRouteJson(obj: JSONObject, modelId: String): Boolean {
+        for (k in listOf("tools", "function_calling", "support_tools", "supports_tools")) {
+            if (obj.has(k)) return obj.optBoolean(k, false)
+        }
+        obj.optJSONObject("capabilities")?.let { cap ->
+            for (k in listOf("tools", "tool_use", "function_calling")) {
+                if (cap.has(k)) return cap.optBoolean(k, false)
+            }
+        }
+        obj.optJSONArray("supported_parameters")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val v = arr.optString(i).lowercase()
+                if (v == "tools" || v == "tool_choice" || v == "functions") return true
+            }
+        }
+        return inferToolsByModelId(modelId)
+    }
+
+    fun inferToolsByModelId(modelId: String): Boolean {
+        val m = modelId.lowercase().trim()
+        if (m.isEmpty()) return true
+        if (m.contains("embed") || m.contains("rerank") || m.contains("whisper") || m.contains("tts") || m.contains("dall-e") || m.contains("flux") || m.contains("kolors")) {
+            return false
+        }
+        return true
+    }
+
+    fun detectWebSearchFromRouteJson(obj: JSONObject, modelId: String): Boolean {
+        for (k in listOf("web_search", "search", "online")) {
+            if (obj.has(k)) return obj.optBoolean(k, false)
+        }
+        obj.optJSONObject("capabilities")?.let { cap ->
+            for (k in listOf("web_search", "search")) {
+                if (cap.has(k)) return cap.optBoolean(k, false)
+            }
+        }
+        return inferWebSearchByModelId(modelId)
+    }
+
+    fun inferWebSearchByModelId(modelId: String): Boolean {
+        val m = modelId.lowercase().trim()
+        return m.contains("search") || m.contains(":online") || m.contains("sonar") || m.contains("perplexity")
     }
 }

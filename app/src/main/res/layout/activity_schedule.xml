@@ -91,7 +91,21 @@
 
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="作息与延迟回复策略" android:textColor="@color/wx_text_primary" android:textSize="15sp" android:textStyle="bold" />
 
-                <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="8dp" android:gravity="center_vertical">
+                <LinearLayout android:id="@+id/rowScheduleModel" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="8dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="日程生成模型" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+                    <TextView android:id="@+id/tvScheduleModel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_secondary" android:textSize="12.5sp" />
+                    <ImageView android:layout_width="14dp" android:layout_height="14dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/rowSchedulePrompt" android:layout_width="match_parent" android:layout_height="48dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="日程生成提示词" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+                    <TextView android:id="@+id/tvSchedulePromptHint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="点击编辑" android:textColor="@color/wx_text_secondary" android:textSize="12.5sp" />
+                    <ImageView android:layout_width="14dp" android:layout_height="14dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginVertical="6dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical">
                     <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="启用每日日程" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
                     <androidx.appcompat.widget.SwitchCompat android:id="@+id/swScheduleEnabled" android:layout_width="wrap_content" android:layout_height="wrap_content" />
                 </LinearLayout>

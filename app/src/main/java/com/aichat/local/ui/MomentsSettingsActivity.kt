@@ -28,12 +28,18 @@ class MomentsSettingsActivity : AppCompatActivity() {
     private var binding = false
 
     private lateinit var swMoments: SwitchCompat
-    private lateinit var swMomentsImage: SwitchCompat
+    private lateinit var tvMomentsImgMode: TextView
+    private lateinit var boxMomentsImgCount: View
+    private lateinit var tvMomentsImgCount: TextView
+    private lateinit var sbMomentsImgCount: SeekBar
     private lateinit var sbCooldown: SeekBar
     private lateinit var sbDailyLimit: SeekBar
     private lateinit var tvCooldown: TextView
     private lateinit var tvDailyLimit: TextView
     private lateinit var tvTodayStat: TextView
+
+    private val imgModeLabels = arrayOf("关闭（仅文字）", "开启（总是配图）", "随机（按内容决定是否配图）")
+    private val imgModeShort = arrayOf("关闭", "开启", "随机")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,7 +48,10 @@ class MomentsSettingsActivity : AppCompatActivity() {
         charId = intent.getStringExtra("characterId") ?: run { finish(); return }
 
         swMoments = findViewById(R.id.swMoments)
-        swMomentsImage = findViewById(R.id.swMomentsImage)
+        tvMomentsImgMode = findViewById(R.id.tvMomentsImgMode)
+        boxMomentsImgCount = findViewById(R.id.boxMomentsImgCount)
+        tvMomentsImgCount = findViewById(R.id.tvMomentsImgCount)
+        sbMomentsImgCount = findViewById(R.id.sbMomentsImgCount)
         sbCooldown = findViewById(R.id.sbCooldown)
         sbDailyLimit = findViewById(R.id.sbDailyLimit)
         tvCooldown = findViewById(R.id.tvCooldown)
@@ -56,25 +65,38 @@ class MomentsSettingsActivity : AppCompatActivity() {
         swMoments.setOnCheckedChangeListener { _, checked ->
             if (!binding) updateChar { it.copy(momentsEnabled = checked) }
         }
-        swMomentsImage.setOnCheckedChangeListener { _, checked ->
-            if (binding) return@setOnCheckedChangeListener
-            if (checked && db.getProviders(ProviderKind.IMAGE).isEmpty()) {
-                binding = true
-                swMomentsImage.isChecked = false
-                binding = false
-                ThemedDialogs.showImageProviderMissingDialog(
-                    this,
-                    "开启星圈自动配图需要先配置一个图像 API 供应商，配置完成后角色发圈时即可自动生成配图。"
-                ) {
-                    startActivity(
-                        Intent(this, ProviderListActivity::class.java)
-                            .putExtra("kind", ProviderKind.IMAGE)
-                    )
+        findViewById<View>(R.id.rowMomentsImgMode).setOnClickListener {
+            val c = ch ?: return@setOnClickListener
+            val curMode = com.aichat.local.data.Prefs.momentsImageMode(charId, c.momentsWithImage)
+            ModernSheet.showSingleChoice(this, "星圈配图模式", imgModeLabels, curMode) { w ->
+                if (w != 0 && db.getProviders(ProviderKind.IMAGE).isEmpty()) {
+                    ThemedDialogs.showImageProviderMissingDialog(
+                        this,
+                        "开启星圈自动配图需要先配置一个图像 API 供应商，配置完成后角色发圈时即可自动生成配图。"
+                    ) {
+                        startActivity(
+                            Intent(this, ProviderListActivity::class.java)
+                                .putExtra("kind", ProviderKind.IMAGE)
+                        )
+                    }
+                    return@showSingleChoice
                 }
-                return@setOnCheckedChangeListener
+                com.aichat.local.data.Prefs.setMomentsImageMode(charId, w)
+                updateChar { it.copy(momentsWithImage = (w != 0)) }
             }
-            updateChar { it.copy(momentsWithImage = checked) }
         }
+        sbMomentsImgCount.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (binding) return
+                tvMomentsImgCount.text = "${(progress + 1).coerceIn(1, 9)} 张"
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {
+                val cnt = ((sb?.progress ?: 0) + 1).coerceIn(1, 9)
+                com.aichat.local.data.Prefs.setMomentsImageCount(charId, cnt)
+                refresh()
+            }
+        })
 
         val sbListener = object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -137,7 +159,12 @@ class MomentsSettingsActivity : AppCompatActivity() {
         binding = true
         findViewById<TextView>(R.id.tvTitle).text = "${c.name} · 星圈"
         swMoments.isChecked = c.momentsEnabled
-        swMomentsImage.isChecked = c.momentsWithImage
+        val imgMode = com.aichat.local.data.Prefs.momentsImageMode(charId, c.momentsWithImage)
+        tvMomentsImgMode.text = imgModeShort[imgMode.coerceIn(0, 2)]
+        boxMomentsImgCount.visibility = if (imgMode == 0) View.GONE else View.VISIBLE
+        val imgCount = com.aichat.local.data.Prefs.momentsImageCount(charId)
+        sbMomentsImgCount.progress = (imgCount - 1).coerceIn(0, 8)
+        tvMomentsImgCount.text = "$imgCount 张"
         sbCooldown.progress = ((c.momentsCooldownMin / 30) - 1).coerceIn(0, 47)
         sbDailyLimit.progress = (c.momentsDailyLimit - 1).coerceIn(0, 4)
         tvCooldown.text = formatCooldown(c.momentsCooldownMin)

@@ -229,40 +229,59 @@ class CharacterEditActivity : AppCompatActivity() {
     }
 
     companion object {
-        fun parseSplitRules(raw: String): Pair<Set<String>, String> {
+        fun parseSplitRules(raw: String): Pair<Set<String>, List<String>> {
             val s = raw.trim()
-            if (s.isEmpty()) return emptySet<String>() to ""
+            if (s.isEmpty()) return emptySet<String>() to emptyList()
             val flags = linkedSetOf<String>()
-            var custom = ""
+            val customs = mutableListOf<String>()
             for (part in s.split(",")) {
                 val p = part.trim()
                 when {
                     p == "blank_line" || p == "newline" || p == "sentence" -> flags.add(p)
-                    p.startsWith("custom:") -> custom = p.removePrefix("custom:")
-                    p.isNotEmpty() -> custom = p
+                    p.startsWith("custom_u:") -> {
+                        val decoded = try {
+                            java.net.URLDecoder.decode(p.removePrefix("custom_u:"), "UTF-8")
+                        } catch (_: Exception) { "" }
+                        if (decoded.isNotEmpty() && decoded !in customs) customs.add(decoded)
+                    }
+                    p.startsWith("custom:") -> {
+                        val v = p.removePrefix("custom:")
+                        if (v.isNotEmpty() && v !in customs) customs.add(v)
+                    }
+                    p.isNotEmpty() -> {
+                        if (p !in customs) customs.add(p)
+                    }
                 }
             }
-            return flags to custom
+            return flags to customs
         }
 
-        fun encodeSplitRules(flags: Set<String>, customDelim: String): String {
+        fun encodeSplitRules(flags: Set<String>, customDelims: List<String>): String {
             val out = mutableListOf<String>()
             if ("blank_line" in flags) out.add("blank_line")
             if ("newline" in flags) out.add("newline")
             if ("sentence" in flags) out.add("sentence")
-            val c = customDelim.trim()
-            if (c.isNotEmpty()) out.add("custom:$c")
+            for (raw in customDelims) {
+                val c = raw.trim()
+                if (c.isNotEmpty()) {
+                    val enc = try { java.net.URLEncoder.encode(c, "UTF-8") } catch (_: Exception) { c }
+                    out.add("custom_u:$enc")
+                }
+            }
             return out.joinToString(",")
         }
 
         fun splitRuleLabel(rule: String, allowGlobal: Boolean): String {
             if (rule.isBlank()) return if (allowGlobal) "跟随全局" else "按句末标点"
-            val (flags, custom) = parseSplitRules(rule)
+            val (flags, customs) = parseSplitRules(rule)
             val labels = mutableListOf<String>()
             if ("blank_line" in flags) labels.add("空行")
             if ("newline" in flags) labels.add("换行")
             if ("sentence" in flags) labels.add("句末标点")
-            if (custom.isNotEmpty()) labels.add("自定义($custom)")
+            if (customs.isNotEmpty()) {
+                val preview = if (customs.size <= 2) customs.joinToString(" / ") else "${customs.take(2).joinToString(" / ")} 等${customs.size}项"
+                labels.add("自定义($preview)")
+            }
             return if (labels.isEmpty()) (if (allowGlobal) "跟随全局" else "按句末标点") else labels.joinToString(" + ")
         }
 
@@ -273,48 +292,139 @@ class CharacterEditActivity : AppCompatActivity() {
             onSave: (String) -> Unit
         ) {
             val d = ctx.resources.displayMetrics.density
-            val (initFlags, initCustom) = parseSplitRules(
+            val accent = ThemeManager.accent()
+            val textPrimary = androidx.core.content.ContextCompat.getColor(ctx, R.color.wx_text_primary)
+            val textSecondary = androidx.core.content.ContextCompat.getColor(ctx, R.color.wx_text_secondary)
+            val softBg = android.graphics.Color.argb(24, android.graphics.Color.red(accent), android.graphics.Color.green(accent), android.graphics.Color.blue(accent))
+
+            val (initFlags, initCustoms) = parseSplitRules(
                 if (!allowGlobal && currentRule.isBlank()) "sentence" else currentRule
             )
+            val customList = initCustoms.toMutableList()
+
+            val sv = android.widget.ScrollView(ctx)
             val box = android.widget.LinearLayout(ctx).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
-                setPadding((20 * d).toInt(), (14 * d).toInt(), (20 * d).toInt(), (8 * d).toInt())
+                setPadding((4 * d).toInt(), (4 * d).toInt(), (4 * d).toInt(), (4 * d).toInt())
             }
             val cbBlank = android.widget.CheckBox(ctx).apply {
                 text = "按空行分段（双换行）"
+                setTextColor(textPrimary)
                 isChecked = "blank_line" in initFlags
             }
             val cbNewline = android.widget.CheckBox(ctx).apply {
                 text = "按换行分段（单换行）"
+                setTextColor(textPrimary)
                 isChecked = "newline" in initFlags
             }
             val cbSentence = android.widget.CheckBox(ctx).apply {
                 text = "按句末标点分段（。！？）"
+                setTextColor(textPrimary)
                 isChecked = "sentence" in initFlags
             }
             val tvCustom = TextView(ctx).apply {
-                text = "自定义分隔符（可选，与其他勾选叠加生效）"
+                text = "自定义分隔规则（可添加多个，与其他勾选叠加生效）"
                 textSize = 12.5f
-                setTextColor(ctx.resources.getColor(R.color.wx_text_secondary, ctx.theme))
+                setTextColor(textSecondary)
                 setPadding(0, (10 * d).toInt(), 0, (6 * d).toInt())
             }
+
+            val chipsContainer = android.widget.LinearLayout(ctx).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+            }
+
+            fun renderCustomChips() {
+                chipsContainer.removeAllViews()
+                customList.forEachIndexed { idx, delim ->
+                    val row = android.widget.LinearLayout(ctx).apply {
+                        orientation = android.widget.LinearLayout.HORIZONTAL
+                        gravity = android.view.Gravity.CENTER_VERTICAL
+                        setPadding((10 * d).toInt(), (7 * d).toInt(), (10 * d).toInt(), (7 * d).toInt())
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            cornerRadius = 10 * d
+                            setColor(softBg)
+                        }
+                        layoutParams = android.widget.LinearLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply { bottomMargin = (6 * d).toInt() }
+                    }
+                    row.addView(TextView(ctx).apply {
+                        text = delim
+                        textSize = 13.5f
+                        setTextColor(accent)
+                        setTypeface(null, android.graphics.Typeface.BOLD)
+                        layoutParams = android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    })
+                    row.addView(TextView(ctx).apply {
+                        text = "✕"
+                        textSize = 14f
+                        setTextColor(textSecondary)
+                        setPadding((8 * d).toInt(), (2 * d).toInt(), (4 * d).toInt(), (2 * d).toInt())
+                        setOnClickListener {
+                            customList.removeAt(idx)
+                            renderCustomChips()
+                        }
+                    })
+                    chipsContainer.addView(row)
+                }
+            }
+            renderCustomChips()
+
+            val addRow = android.widget.LinearLayout(ctx).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = (4 * d).toInt() }
+            }
             val etCustom = EditText(ctx).apply {
-                hint = "例如：||| 或 ---（留空不使用）"
+                hint = "如：|||、---、///"
                 isSingleLine = true
-                setText(initCustom)
+                textSize = 14f
+                setTextColor(textPrimary)
+                setHintTextColor(textSecondary)
                 setBackgroundResource(R.drawable.bg_input_box)
                 setPadding((12 * d).toInt(), (9 * d).toInt(), (12 * d).toInt(), (9 * d).toInt())
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
+            val btnAddCustom = TextView(ctx).apply {
+                text = "+ 添加"
+                textSize = 13f
+                setTextColor(android.graphics.Color.WHITE)
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                gravity = android.view.Gravity.CENTER
+                background = ThemeManager.pillDrawable(accent, 9f, d)
+                setPadding((14 * d).toInt(), (9 * d).toInt(), (14 * d).toInt(), (9 * d).toInt())
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = (8 * d).toInt() }
+                setOnClickListener {
+                    val v = etCustom.text.toString().trim()
+                    if (v.isNotEmpty()) {
+                        if (v !in customList) customList.add(v)
+                        etCustom.setText("")
+                        renderCustomChips()
+                    }
+                }
+            }
+            addRow.addView(etCustom)
+            addRow.addView(btnAddCustom)
+
             box.addView(cbBlank)
             box.addView(cbNewline)
             box.addView(cbSentence)
             box.addView(tvCustom)
-            box.addView(etCustom)
+            box.addView(chipsContainer)
+            box.addView(addRow)
+            sv.addView(box)
 
             ModernSheet.showCustomView(
                 ctx = ctx,
                 title = "分段规则（可多选）",
-                contentView = box,
+                contentView = sv,
                 positiveText = "确定",
                 negativeText = "取消",
                 neutralText = if (allowGlobal) "跟随全局" else null,
@@ -324,8 +434,9 @@ class CharacterEditActivity : AppCompatActivity() {
                 if (cbBlank.isChecked) chosen.add("blank_line")
                 if (cbNewline.isChecked) chosen.add("newline")
                 if (cbSentence.isChecked) chosen.add("sentence")
-                val custom = etCustom.text.toString().trim()
-                val encoded = encodeSplitRules(chosen, custom)
+                val pending = etCustom.text.toString().trim()
+                if (pending.isNotEmpty() && pending !in customList) customList.add(pending)
+                val encoded = encodeSplitRules(chosen, customList)
                 if (encoded.isEmpty() && !allowGlobal) {
                     onSave("sentence")
                 } else {

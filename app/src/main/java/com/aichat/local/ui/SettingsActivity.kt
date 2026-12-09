@@ -37,5 +37,8 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<View>(R.id.rowGeneral).setOnClickListener {
             startActivity(Intent(this, GeneralSettingsActivity::class.java))
         }
+        findViewById<View>(R.id.rowAbout).setOnClickListener {
+            ThemedDialogs.showAboutDialog(this)
+        }
     }
 }

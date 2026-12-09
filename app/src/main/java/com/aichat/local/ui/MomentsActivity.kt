@@ -40,6 +40,7 @@ import com.aichat.local.model.MomentPost
 import com.aichat.local.util.AvatarHelper
 import com.aichat.local.util.TimeUtil
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -443,15 +444,43 @@ class MomentsActivity : AppCompatActivity() {
             vh.text.visibility = if (post.text.isNotBlank()) View.VISIBLE else View.GONE
             vh.text.text = post.text
 
-            val img = post.imagePath
-            if (!img.isNullOrBlank() && File(img).exists()) {
+            val validImgs = post.imagePaths().filter { File(it).exists() }
+            if (validImgs.size == 1) {
+                val img = validImgs[0]
                 vh.photo.visibility = View.VISIBLE
+                vh.photoGrid.visibility = View.GONE
                 Glide.with(vh.photo).load(File(img)).transform(RoundedCorners(12)).into(vh.photo)
                 vh.photo.setOnClickListener {
                     startActivity(Intent(this@MomentsActivity, ImageViewerActivity::class.java).putExtra("path", img))
                 }
+            } else if (validImgs.size >= 2) {
+                vh.photo.visibility = View.GONE
+                vh.photoGrid.visibility = View.VISIBLE
+                vh.photoGrid.removeAllViews()
+                val cols = if (validImgs.size == 4) 2 else 3
+                vh.photoGrid.columnCount = cols
+                val d = resources.displayMetrics.density
+                val tilePx = (if (cols == 2) 108 * d else 86 * d).toInt()
+                val gapPx = (5 * d).toInt()
+                validImgs.take(9).forEach { path ->
+                    val iv = ImageView(this@MomentsActivity).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        layoutParams = android.widget.GridLayout.LayoutParams().apply {
+                            width = tilePx
+                            height = tilePx
+                            rightMargin = gapPx
+                            bottomMargin = gapPx
+                        }
+                        setOnClickListener {
+                            startActivity(Intent(this@MomentsActivity, ImageViewerActivity::class.java).putExtra("path", path))
+                        }
+                    }
+                    Glide.with(iv).load(File(path)).transform(CenterCrop(), RoundedCorners((6 * d).toInt())).into(iv)
+                    vh.photoGrid.addView(iv)
+                }
             } else {
                 vh.photo.visibility = View.GONE
+                vh.photoGrid.visibility = View.GONE
             }
 
             vh.time.text = formatMomentTime(post.createdAt)
@@ -573,6 +602,7 @@ class MomentsActivity : AppCompatActivity() {
         val author: TextView = v.findViewById(R.id.tvAuthor)
         val text: TextView = v.findViewById(R.id.tvText)
         val photo: ImageView = v.findViewById(R.id.ivPhoto)
+        val photoGrid: android.widget.GridLayout = v.findViewById(R.id.photoGrid)
         val time: TextView = v.findViewById(R.id.tvTime)
         val btnDelete: View = v.findViewById(R.id.btnDeletePost)
         val btnAction: View = v.findViewById(R.id.btnActionDots)

@@ -82,7 +82,7 @@ class DiscoverImageGenActivity : AppCompatActivity() {
     }
 
     private fun resolveProvider(): ProviderConfig? {
-        if (selectedProviderId.isNotBlank()) db.getProvider(selectedProviderId)?.let { return it }
+        if (selectedProviderId.isNotBlank()) db.resolveProviderSpec(selectedProviderId)?.let { return it }
         return db.getDefaultProvider(ProviderKind.IMAGE)
     }
 
@@ -92,15 +92,16 @@ class DiscoverImageGenActivity : AppCompatActivity() {
     }
 
     private fun pickProvider() {
-        val list = db.getProviders(ProviderKind.IMAGE)
-        if (list.isEmpty()) {
+        val items = db.listSelectableModels(ProviderKind.IMAGE)
+        if (items.isEmpty()) {
             startActivity(Intent(this, ProviderListActivity::class.java).putExtra("kind", ProviderKind.IMAGE))
             return
         }
-        val labels = list.map { "${it.name} (${it.model})" }.toTypedArray()
-        val cur = list.indexOfFirst { it.id == selectedProviderId }.coerceAtLeast(0)
+        val specs = items.map { it.first }
+        val labels = items.map { it.second }.toTypedArray()
+        val cur = specs.indexOf(selectedProviderId).coerceAtLeast(0)
         ModernSheet.showSingleChoice(this, "选择生图模型", labels, cur) { w ->
-            selectedProviderId = list[w].id
+            selectedProviderId = specs[w]
             refreshProvider()
         }
     }

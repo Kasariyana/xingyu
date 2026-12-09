@@ -29,7 +29,10 @@ data class ModelEntry(
     var topP: Float = 1.0f,
     var presencePenalty: Float = 0f,
     var frequencyPenalty: Float = 0f,
-    var supportVision: Boolean = false
+    var supportVision: Boolean = false,
+    var supportThinking: Boolean = false,
+    var supportTools: Boolean = true,
+    var supportWebSearch: Boolean = false
 )
 
 data class ProviderConfig(
@@ -71,7 +74,10 @@ data class ProviderConfig(
                             topP = o.optDouble("topP", 1.0).toFloat().coerceIn(0.05f, 1.0f),
                             presencePenalty = o.optDouble("presencePenalty", 0.0).toFloat().coerceIn(-2f, 2f),
                             frequencyPenalty = o.optDouble("frequencyPenalty", 0.0).toFloat().coerceIn(-2f, 2f),
-                            supportVision = o.optBoolean("supportVision", supportVision)
+                            supportVision = o.optBoolean("supportVision", supportVision),
+                            supportThinking = o.optBoolean("supportThinking", false),
+                            supportTools = o.optBoolean("supportTools", true),
+                            supportWebSearch = o.optBoolean("supportWebSearch", false)
                         )
                     )
                 }
@@ -131,6 +137,9 @@ data class ProviderConfig(
                         .put("presencePenalty", m.presencePenalty.toDouble())
                         .put("frequencyPenalty", m.frequencyPenalty.toDouble())
                         .put("supportVision", m.supportVision)
+                        .put("supportThinking", m.supportThinking)
+                        .put("supportTools", m.supportTools)
+                        .put("supportWebSearch", m.supportWebSearch)
                 )
             }
             return arr.toString()

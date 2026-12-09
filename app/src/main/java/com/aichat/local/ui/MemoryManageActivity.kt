@@ -54,6 +54,15 @@ class MemoryManageActivity : AppCompatActivity() {
         characterId = intent.getStringExtra("characterId") ?: run { finish(); return }
         val ch = AppDatabase.get(this).getCharacter(characterId) ?: run { finish(); return }
         findViewById<TextView>(R.id.title).text = "${ch.name} · 长期记忆"
+        val swCharMem = findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.swCharMemoryEnabled)
+        swCharMem.isChecked = ch.memoryEnabled
+        ThemeManager.applySwitch(swCharMem)
+        swCharMem.setOnCheckedChangeListener { _, checked ->
+            val cur = AppDatabase.get(this).getCharacter(characterId) ?: return@setOnCheckedChangeListener
+            AppDatabase.get(this).upsertCharacter(cur.copy(memoryEnabled = checked))
+            Toast.makeText(this, if (checked) "已开启该角色长期记忆" else "已关闭该角色长期记忆", Toast.LENGTH_SHORT).show()
+        }
+        findViewById<View>(R.id.rowCharMemoryToggle).setOnClickListener { swCharMem.toggle() }
         tvStatTotal = findViewById(R.id.tvStatTotal)
         tvStatVec = findViewById(R.id.tvStatVec)
         tvStatPin = findViewById(R.id.tvStatPin)

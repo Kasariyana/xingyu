@@ -16,6 +16,30 @@ import java.io.File
  */
 object ImageGenClient {
 
+    /**
+     * 构造真实手机拍摄画质的英文自然语言提示词：
+     * - 自拍/本人出镜：iPhone 前置镜头真实自拍视角与质感
+     * - 其余所有画面：iPhone 后置镜头真实随手拍画质
+     */
+    fun buildRealisticPhotoPrompt(isSelfie: Boolean, appearance: String, desc: String): String {
+        val cleanDesc = desc.trim().trimEnd(',', '.', '，', '。')
+        val cleanApp = appearance.trim().trimEnd(',', '.', '，', '。')
+        return if (isSelfie) {
+            buildList {
+                add("candid iPhone front-facing camera selfie")
+                if (cleanApp.isNotEmpty()) add(cleanApp)
+                if (cleanDesc.isNotEmpty()) add(cleanDesc)
+                add("handheld arm's-length angle, natural unedited skin texture, realistic ambient lighting, slight smartphone front-camera perspective, authentic everyday snapshot, natural colors, no studio lighting, no heavy filter")
+            }.joinToString(", ")
+        } else {
+            buildList {
+                add("candid iPhone rear camera photograph")
+                if (cleanDesc.isNotEmpty()) add(cleanDesc)
+                add("26mm smartphone wide lens, natural ambient lighting, realistic depth of field, unedited everyday life snapshot, true-to-life colors with subtle natural grain, authentic smartphone camera quality")
+            }.joinToString(", ")
+        }
+    }
+
     fun generate(ctx: Context, provider: ProviderConfig, prompt: String, size: String = "1024x1024"): Result<File> {
         val base = provider.baseUrl.trim().trimEnd('/')
         if (base.isBlank() || provider.model.isBlank()) {

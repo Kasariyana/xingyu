@@ -77,15 +77,33 @@ object ThemedDialogs {
             background = headerBg
             setPadding((22 * d).toInt(), (24 * d).toInt(), (22 * d).toInt(), (20 * d).toInt())
         }
-        val icon = ImageView(ctx).apply {
-            setImageResource(R.drawable.ic_launcher_app)
-            layoutParams = LinearLayout.LayoutParams((58 * d).toInt(), (58 * d).toInt())
+        val iconFrame = FrameLayout(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams((62 * d).toInt(), (62 * d).toInt())
             background = GradientDrawable().apply {
                 setColor(Color.WHITE)
                 cornerRadius = 16 * d
             }
-            setPadding((4 * d).toInt(), (4 * d).toInt(), (4 * d).toInt(), (4 * d).toInt())
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            clipToOutline = true
+            elevation = 4 * d
+            val pad = (2.5f * d).toInt()
+            setPadding(pad, pad, pad, pad)
         }
+        val icon = ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_launcher_app)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = 13.5f * d
+            }
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            clipToOutline = true
+        }
+        iconFrame.addView(icon)
         val titleRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -126,7 +144,7 @@ object ThemedDialogs {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = (4 * d).toInt() }
         }
-        header.addView(icon)
+        header.addView(iconFrame)
         header.addView(titleRow)
         header.addView(tvSlogan)
         root.addView(header)
