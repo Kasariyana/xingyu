@@ -1,148 +1,137 @@
 <div align="center">
 
-# ✨ 星语 · XingYu
+# 星语 (XingYu)
 
-**住在你手机里的纯本机 AI 角色陪伴应用**
-
-*无需任何中间服务器 · 所有对话、情绪与回忆安静保存在本地*
+纯本机运行的 Android AI 角色聊天客户端。无需中间后端，所有配置、对话记录、长期记忆与日志均存储在设备本地。
 
 <p>
   <a href="https://github.com/Kasariyana/xingyu/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.4.0-4F46E5?style=for-the-badge&logo=github" alt="Release v1.4.0" />
+    <img src="https://img.shields.io/badge/Release-v1.4.0-4F46E5?style=flat-square&logo=github" alt="Release v1.4.0" />
   </a>
-  <img src="https://img.shields.io/badge/Android-7.0%2B%20(arm64--v8a)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android" />
-  <img src="https://img.shields.io/badge/Kotlin-1.9%2B-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
-  <img src="https://img.shields.io/badge/ONNX%20Runtime-Local%20RAG-005CED?style=for-the-badge&logo=onnx&logoColor=white" alt="ONNX Runtime" />
-  <img src="https://img.shields.io/badge/Privacy-100%25%20Local-10B981?style=for-the-badge" alt="100% Local" />
+  <img src="https://img.shields.io/badge/Platform-Android%207.0%2B%20(arm64--v8a)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android" />
+  <img src="https://img.shields.io/badge/Language-Kotlin-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
+  <img src="https://img.shields.io/badge/Local%20RAG-ONNX%20Runtime-005CED?style=flat-square" alt="ONNX Runtime" />
+  <img src="https://img.shields.io/badge/Storage-Local%20SQLite-64748B?style=flat-square" alt="Local SQLite" />
 </p>
 
 <p>
-  <a href="#-核心亮点">核心亮点</a> •
-  <a href="#-架构总览">架构总览</a> •
-  <a href="#-功能详解">功能详解</a> •
-  <a href="#-快速开始">快速开始</a> •
-  <a href="#-本地构建">本地构建</a>
+  <a href="#功能概览">功能概览</a> ·
+  <a href="#系统架构">系统架构</a> ·
+  <a href="#模块说明">模块说明</a> ·
+  <a href="#安装与配置">安装与配置</a> ·
+  <a href="#本地构建">本地构建</a>
 </p>
 
 </div>
 
 ---
 
-## 🌟 简介
+## 项目简介
 
-**星语 (XingYu)** 是一款专为沉浸式、拟人化陪伴打造的原生 Android AI 聊天客户端。
-
-在这里，每一位 AI 伙伴都不是冷冰冰的问答机器——TA 有自己的**性格、实时情绪波动、每日作息日程、长期记忆和星圈日常**。TA 会在忙碌时延迟回复、在睡着时被你“拍一拍”迷糊吵醒、在开心或走路时自然给你发来语音、记住你随口提过的小事，并在自己的生活节奏里主动给你发消息或更新星圈。
-
-> 🔒 **彻底零后端**：App 直接从你的手机连接你自选的 API 或本机离线模型，聊天记录、角色卡、向量记忆、运行日志全部保存在手机本地 SQLite 与私有目录中。
+**星语 (XingYu)** 是一个独立运行的 Android 原生客户端，直接从手机端调用用户自行配置的各类大模型 API 或本机离线推理模型。应用面向多角色长期对话场景，在客户端本地实现了角色卡管理、长期记忆检索、情绪与日程状态模拟、语音交互以及用量与日志观测。
 
 ---
 
-## ✨ 核心亮点
+## 功能概览
 
-| 模块 | 能力说明 |
+| 模块 | 主要能力 |
 | :--- | :--- |
-| 🎭 **多角色 & 酒馆兼容** | 每个角色独立设定身份、外貌、回复规则、模型与音色；支持 **SillyTavern（酒馆）PNG / JSON 角色卡导入导出** 与对话式 AI 角色创建助手 |
-| 🧠 **本地 ONNX 长期记忆** | 参考 LivingMemory 架构，内置 **ONNX Runtime**（按需下载 BGE 中文向量 + MiniLM 精排），支持**不跨天睡前日终总结**、**防串年精确日期检索**、艾宾浩斯遗忘与每周自动备份 |
-| 💓 **PAD 三维情绪引擎** | 愉悦度 / 唤醒度 / 支配度三维动态演化，**5 档情绪影响强度**（5 套拟人提示词），极端负面情绪模拟真人**闹情绪冷战不回**（道歉/哄人可破冰） |
-| 🗓️ **每日日程与作息拟真** | AI 按人设与记忆每日生成逐小时日程；忙碌时随机延时回复、睡眠时免打扰，支持「拍一拍」叫醒与自定义再次入睡时长 |
-| 🎙️ **情境智能语音 & MiMo 2.5** | 根据日程场景、情绪与会话惯性整轮自动切换语音/文字；深度适配**小米 MiMo 2.5 TTS**（全 9 款官方音色 + LLM 动态情绪语气映射），亦支持系统离线 TTS 与实时语音通话 |
-| 💬 **极致拟人聊天体验** | 多选分段规则 + 30 字最小保护、超长文本气泡折叠与**全文阅读 / LLM 自动命名导出 `.txt`**、原比例图片消息与画廊预览、星圈互动 |
-| 📊 **用量统计与分级日志** | 现代化可视化用量仪表盘（**24h / 近7天 / 近30天 / 总计**，按模型 & 会话分布）+ **7 日滚动分级运行日志**（API Key 自动脱敏） |
-| 🎨 **自定义主题与技能中心** | 支持日/夜间模式与 HSV 调色板自由定制全局主题色；内置技能中心（定时提醒 / 待办 / 天气 / 网页抓取 / 自定义 Prompt & HTTP 技能） |
+| **模型与供应商管理** | 支持多渠道 LLM / TTS / ASR / 生图 / 联网搜索 / 向量 / 重排序；单渠道多模型独立参数；自动解析路由视觉能力声明 |
+| **角色卡系统** | 独立人设、外貌描述、回复规则、示例对话、模型与音色绑定；支持 SillyTavern (PNG / JSON) 角色卡导入导出与对话式辅助创建 |
+| **长期记忆 (Local RAG)** | 内置 ONNX Runtime 支持本地中文向量与重排序；按自然日不跨天总结、睡前自动总结、日期精准检索、艾宾浩斯衰减与定期自动备份 |
+| **情绪与日程机制** | PAD 三维情绪状态（5 档影响强度、自动衰减回弹、极端负面情绪阻断与破冰）；逐小时每日日程、状态延时回复、睡眠免打扰与拍一拍叫醒 |
+| **语音与多模态** | 支持本机离线 Vosk 语音识别、系统离线 TTS、小米 MiMo 2.5 TTS（动态情绪语气映射）、实时语音通话及情境自动语音回复 |
+| **聊天与探索** | 多选分段规则与最小字数保护、超长文本折叠阅读（支持 LLM 自动命名导出 `.txt`）、原比例图片展示与画廊预览、星圈动态、独立搜索与生图 |
+| **技能与可观测性** | 内置定时提醒、待办、天气、网页抓取及自定义 Prompt / HTTP 技能；提供 24h / 周 / 月 / 总用量统计仪表盘与 7 日滚动分级日志 |
 
 ---
 
-## 🧩 架构总览
+## 系统架构
 
 ```mermaid
 flowchart LR
-    U["用户消息 / 语音 / 图片"] --> G["状态与情绪守卫<br/>闹情绪阻断 · 日程延时 · 拍一拍清醒"]
-    G --> RAG["本地多路上下文聚合"]
-    subgraph RAG["本地零后端引擎"]
-        M["LivingMemory 长期记忆<br/>ONNX BGE + MiniLM Rerank + 日期检索"]
-        P["PAD 三维情绪<br/>5 档影响 + 自然回弹"]
-        S["逐小时每日日程"]
-        K["技能中心 & 联网搜索"]
+    U["用户输入（文字 / 语音 / 图片）"] --> G["状态判定<br/>情绪阻断 · 日程延时 · 拍一拍清醒"]
+    G --> CTX["本地上下文构建"]
+    subgraph CTX["端侧引擎（无后端）"]
+        M["长期记忆引擎<br/>ONNX BGE + MiniLM + 日期检索"]
+        P["PAD 三维情绪"]
+        S["每日日程"]
+        K["技能与联网搜索"]
     end
-    RAG --> LLM["多供应商 LLM 推理<br/>自动视觉识别 · 多模型独立参数"]
-    LLM --> OUT["拟人化输出管线"]
-    subgraph OUT["输出与沉淀"]
-        SP["多选分段 / 超长折叠阅读"]
-        VT["情境智能语音 / MiMo 2.5 动态语气"]
-        BG["睡前日终记忆总结 · 主动对话 · 星圈"]
-        OB["用量统计仪表盘 & 7日分级日志"]
+    CTX --> LLM["LLM 推理"]
+    LLM --> OUT["后处理与输出"]
+    subgraph OUT["输出与记录"]
+        SP["分段发送 / 长文折叠"]
+        VT["情境语音 / MiMo 2.5 TTS"]
+        BG["日终记忆总结 · 主动消息 · 星圈"]
+        OB["用量统计 · 7日分级日志"]
     end
 ```
 
 ---
 
-## 📖 功能详解
+## 模块说明
 
 <details>
-<summary><b>1. 多供应商与多模型管理（支持本地离线模型）</b></summary>
+<summary><b>1. 供应商与端侧离线模型</b></summary>
 
-- **聊天模型 (LLM)**：预置 DeepSeek（默认 `deepseek-flash` 开启视觉）、OpenAI、Gemini、通义千问、智谱 GLM、OpenRouter、Ollama 及自定义 OpenAI 兼容渠道；支持单渠道多模型独立参数（Temperature / Top P / Max Tokens / 惩罚项）与**基于路由声明的视觉能力自动识别**。
-- **语音合成 (TTS)**：默认内置**系统离线 TTS**；原生适配**小米 MiMo 2.5 TTS**（支持冰糖/茉莉/苏打/白桦/Mia/Chloe/Milo/Dean/mimo_default，并由 LLM 动态判定情绪语气）；支持 OpenAI / 硅基流动等 `/audio/speech` 渠道。
-- **语音识别 (ASR)**：内置**本机离线 Vosk 中文语音模型**（魔搭社区加速源按需下载）与在线 Whisper / SenseVoice 渠道，支持按住说话转文字与实时语音通话打断。
-- **向量与重排序**：内置 **ONNX Runtime** 离线推理引擎，按需从魔搭社区下载 `bge-small-zh-v1.5`（约 23 MB）与 `ms-marco-MiniLM-L6-v2`（约 22 MB），零 API 费用运行完整 RAG 检索与精排。
-- **生图与联网搜索**：支持硅基流动 / OpenAI / 智谱等生图 API，以及 Tavily / SearXNG 联网检索（聊天内按需调用 + 探索页独立入口）。
+- **LLM**：预置 DeepSeek（默认 `deepseek-flash`）、OpenAI、Gemini、通义千问、智谱 GLM、OpenRouter、Ollama 及自定义 OpenAI 兼容接口；拉取 `/models` 时优先按接口声明识别视觉能力，未声明时按模型 ID 规则推断。
+- **TTS**：默认内置 Android 系统离线 TTS；适配小米 MiMo 2.5 TTS（内置官方 9 款音色与基于情绪/日程的动态风格映射）及标准 `/audio/speech` 接口。
+- **ASR**：内置本机离线 Vosk 中文模型（按需下载）与在线 Whisper / SenseVoice 渠道，支持按住说话转文字及语音通话打断。
+- **Embedding & Rerank**：集成 `onnxruntime-android`，可按需下载量化版 `bge-small-zh-v1.5` 与 `ms-marco-MiniLM-L6-v2` 在本机离线运行，也支持切换在线 API。
+- **生图与搜索**：支持常见 OpenAI 兼容生图接口与 Tavily / SearXNG 检索，既可在聊天中按需调用，也可在「探索」页独立使用。
 
 </details>
 
 <details>
-<summary><b>2. 拟人化聊天、长文折叠与智能情境语音</b></summary>
+<summary><b>2. 分段回复、长文折叠与情境语音</b></summary>
 
-- **多选分段规则**：可自由叠加勾选「句末标点 / 单换行 / 空行 / 自定义分隔符」，并内置高于标点规则的**最小 30 字保护机制**与拟真打字延迟。
-- **超长文本折叠阅读**：大于设定阈值（默认 350 字）的回复强制不分段，以气泡展示前 100 字 + 右下角白色展开图标；点击弹出全文阅读窗，右下角三点菜单支持**由 LLM 自动总结标题并保存为 `.txt` 文件**。
-- **情境智能语音**：提供「关闭 / 智能情境随机 / 始终语音」三模式；整轮严格一致（绝不文字语音穿插），结合日程（走路/做饭高概率，开会/图书馆禁言）、PAD 情绪与多轮模式惯性自然切换，超过 100 字自动走文字。
-
-</details>
-
-<details>
-<summary><b>3. 生命引擎：PAD 情绪、每日日程、主动对话与星圈</b></summary>
-
-- **PAD 三维情绪**：实时可视化三维状态条 + 可调性格基线 + 5 档影响强度；极度负面情绪下可模拟真人闹情绪暂时不回消息，主动道歉/哄人即可破冰。
-- **每日日程与状态延时**：AI 结合人设与记忆自动规划角色自己的 24 小时作息，忙碌时在最短/最长延迟间随机回复，睡眠时静默等待睡醒，支持「拍一拍」叫醒并自定义再次入睡时长（默认 15 分钟）。
-- **星圈 (Moments)**：角色按日程与心情主动发圈（可选自动生图），支持评论点赞互动，发圈与互动自动沉淀进长期记忆。
+- **分段策略**：支持多选组合「句末标点 / 单换行 / 空行 / 自定义分隔符」，内置最小字数保护（默认 30 字，优先级高于标点规则）与分段发送延迟。
+- **超长文本处理**：超过设定阈值（默认 350 字）的回复不分段，以气泡显示前 100 字与右下角展开图标；点击进入全文阅读弹窗，支持复制全文或由 LLM 生成标题并导出 `.txt` 至 `Download/XingYu`。
+- **情境语音回复**：每个角色可独立配置「关闭 / 智能情境随机 / 始终语音」。智能模式下按日程场景、PAD 情绪与多轮状态惯性整轮统一输出语音或文字，超过 100 字自动走文字。
 
 </details>
 
 <details>
-<summary><b>4. 用量统计与 7 日滚动日志</b></summary>
+<summary><b>3. 情绪、日程、主动消息与星圈</b></summary>
 
-- **用量统计（`设置 → 用量统计`）**：支持 `24小时 / 近7天 / 近30天 / 总计` 切换，展示总 Token（输入/输出）、调用次数与成功率、语音/生图次数、平均耗时、渐变趋势柱状图，以及**按模型 / 按会话**双维度占比排行。
-- **运行日志（`设置 → 运行日志`）**：支持 `DEBUG / INFO / WARN / ERROR / 关闭` 五档切换，按自然日分文件存储并**自动清理 7 天前旧日志**，自动脱敏 API Key，支持按日期/级别/关键词快速定位问题。
+- **PAD 情绪**：支持调节性格基线、自然回弹半衰期、单轮步长限制与 5 档影响强度（对应 5 套内置情绪注入提示词）；开启情绪阻断后，极度负面情绪下会按概率暂不回复，道歉/安抚词或连续多条消息可解除阻断。
+- **每日日程**：按人设与记忆生成逐小时状态（空闲 / 忙碌 / 睡眠），忙碌时在设定区间内随机延迟回复，睡眠时延后至醒来；支持「拍一拍」叫醒并设置再次入睡时长（默认 15 分钟）。
+- **星圈**：角色按日程与状态主动发布动态（可开关自动配图），支持点赞评论，动态与互动记录同步写入长期记忆。
+
+</details>
+
+<details>
+<summary><b>4. 长期记忆、用量统计与运行日志</b></summary>
+
+- **长期记忆**：按自然日分批总结不跨天（默认满 20 轮或睡前自动触发）；向量编码与检索均携带完整年份日期 `yyyy-MM-dd`，解析“昨天 / X月X日”等表达时自动匹配最近已发生年份；支持按周自动备份与恢复。
+- **用量统计（`设置 → 用量统计`）**：按 `24小时 / 近7天 / 近30天 / 总计` 统计 Token 消耗、调用次数、成功率、语音/生图次数与平均耗时，提供趋势柱状图及按模型、按会话两个维度的占比分布。
+- **运行日志（`设置 → 运行日志`）**：支持 `DEBUG / INFO / WARN / ERROR / 关闭` 五档级别，按日滚动保存 7 天并自动清理过期文件，写入时自动脱敏 API Key。
 
 </details>
 
 ---
 
-## 🚀 快速开始
+## 安装与配置
 
-1. 前往 [**Releases 页面**](https://github.com/Kasariyana/xingyu/releases/latest) 下载最新的 `xingyu-v1.4.0-release.apk` 并安装到 Android 手机（`arm64-v8a`）。
-2. 首次启动将进入 **4 步初始化引导**：
-   - ① 配置对话模型（默认推荐 DeepSeek，填写 API Key 即可）
-   - ② 选择语音识别（可选一键下载离线中文语音模型，或稍后配置）
-   - ③ 选择语音合成（默认已选免费离线系统 TTS，可切换小米 MiMo 2.5 等）
-   - ④ 配置长期记忆向量与重排序（推荐一键下载本机离线 ONNX 模型，永久免费）
-3. 完成后即可直接与内置伙伴 **「林星晚」** 开启对话，或在右上角 `+` 号创建/导入你的专属角色卡。
+1. 从 [Releases](https://github.com/Kasariyana/xingyu/releases/latest) 下载 `xingyu-v1.4.0-release.apk`（仅含 `arm64-v8a`，约 28.7 MB）。
+2. 首次启动会进入 4 步初始化引导（LLM → 语音识别 → 语音合成 → 向量与重排序），每一步均可跳过或稍后在「我 → 设置」中修改。
+3. 应用内置一个默认角色卡「林星晚」，也可通过右上角 `+` 号新建或导入角色卡。
 
 ---
 
-## 🛠️ 本地构建
+## 本地构建
 
-**环境要求**：JDK 21 · Android SDK 34 · Gradle 8.9（已内置 Wrapper）
+环境要求：JDK 21、Android SDK 34、Gradle 8.9（项目已包含 Wrapper）。
 
 ```bash
-# 克隆仓库
 git clone https://github.com/Kasariyana/xingyu.git
 cd xingyu
 
-# 编译 Debug 安装包
+# 构建 Debug APK
 ./gradlew :app:assembleDebug
 
-# 编译签名 Release 安装包（需自备 keystore 并配置环境变量）
+# 构建签名 Release APK（需自备 keystore 并设置密码环境变量）
 export XY_STORE_PASS="your_keystore_password"
 export XY_KEY_PASS="your_key_password"
 ./gradlew :app:assembleRelease
@@ -150,19 +139,12 @@ export XY_KEY_PASS="your_key_password"
 
 ---
 
-## 🧭 技术栈一览
+## 技术栈
 
-- **语言与框架**：Kotlin · AndroidX · Material / 自定义主题引擎（动态主题色 + 深色模式）
-- **本地存储**：SQLite (`AppDatabase` v10, WAL 模式) · SharedPreferences
-- **端侧 AI 推理**：`onnxruntime-android`（BGE-small-zh-v1.5 + MiniLM Cross-Encoder + 自研 WordPiece 分词器）· `vosk-android`
-- **网络与媒体**：OkHttp 4（含 SSE 流式解析）· Glide · Markwon · 自研手势缩放/涂鸦裁剪图片编辑器
+- **基础框架**：Kotlin · AndroidX · SQLite (WAL)
+- **端侧推理**：ONNX Runtime Android · Vosk Android
+- **网络与渲染**：OkHttp 4 · Glide · Markwon
 
 ---
 
-<div align="center">
-
-Made with ❤️ by **kasariyana**
-
-如果觉得星语对你有帮助，欢迎点一个 ⭐ Star 支持一下！
-
-</div>
+Author: **kasariyana** · [https://github.com/Kasariyana/xingyu](https://github.com/Kasariyana/xingyu)
