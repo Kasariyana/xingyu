@@ -337,10 +337,32 @@ object ModernSheet {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = (10 * d).toInt() }
         })
-        root.addView(contentView, LinearLayout.LayoutParams(
+        val maxContentH = (ctx.resources.displayMetrics.heightPixels * 0.55f).toInt()
+        val contentSlot = object : android.widget.FrameLayout(ctx) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val mode = View.MeasureSpec.getMode(heightMeasureSpec)
+                val size = View.MeasureSpec.getSize(heightMeasureSpec)
+                val cappedH = if (mode == View.MeasureSpec.UNSPECIFIED) {
+                    View.MeasureSpec.makeMeasureSpec(maxContentH, View.MeasureSpec.AT_MOST)
+                } else {
+                    View.MeasureSpec.makeMeasureSpec(minOf(size, maxContentH), mode)
+                }
+                super.onMeasure(widthMeasureSpec, cappedH)
+            }
+        }
+        val childLp = contentView.layoutParams ?: ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
-        ))
+        )
+        contentSlot.addView(contentView, android.widget.FrameLayout.LayoutParams(childLp.width, childLp.height))
+        root.addView(
+            contentSlot,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f
+            )
+        )
 
         val btnRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -404,6 +426,7 @@ object ModernSheet {
         dlg.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout((ctx.resources.displayMetrics.widthPixels * 0.88f).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+            setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         dlg.show()
         return dlg
@@ -432,8 +455,10 @@ object ModernSheet {
             setHintTextColor(textSecondary)
             textSize = 13f
             setLineSpacing(3 * d, 1.05f)
+            isVerticalScrollBarEnabled = true
+            overScrollMode = View.OVER_SCROLL_ALWAYS
             setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (10 * d).toInt())
-            layoutParams = LinearLayout.LayoutParams(
+            layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 (ctx.resources.displayMetrics.heightPixels * 0.42f).toInt()
             )
