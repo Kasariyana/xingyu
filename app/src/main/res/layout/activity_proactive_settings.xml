@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/wx_bg"
+    android:orientation="vertical">
+
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:background="@color/wx_bg"
+        android:paddingHorizontal="8dp">
+        <ImageView android:id="@+id/btnBack" android:layout_width="40dp" android:layout_height="40dp" android:layout_centerVertical="true" android:padding="8dp" android:src="@drawable/ic_back" />
+        <TextView android:id="@+id/tvTitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_centerInParent="true" android:text="主动对话" android:textColor="@color/wx_text_primary" android:textSize="17sp" android:textStyle="bold" />
+    </RelativeLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/wx_divider" />
+
+    <ScrollView android:layout_width="match_parent" android:layout_height="match_parent">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="14dp">
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_panel_item" android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingVertical="4dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="允许角色主动发起聊天" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swProactive" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 现代化分段选择器 + 滑块卡片 -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_panel_item" android:orientation="vertical" android:padding="16dp">
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="主动意愿强度" android:textColor="@color/wx_text_primary" android:textSize="15sp" android:textStyle="bold" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="10dp" android:background="@drawable/bg_quote_box" android:orientation="horizontal" android:padding="3dp">
+                    <TextView android:id="@+id/segLow" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="低" android:textSize="13sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/segMid" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="中" android:textSize="13sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/segHigh" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="高" android:textSize="13sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginVertical="16dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="最短冷却间隔" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <TextView android:id="@+id/tvCooldown" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_primary" android:textSize="13sp" android:textStyle="bold" />
+                </LinearLayout>
+                <SeekBar android:id="@+id/sbCooldown" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:max="48" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="每日主动次数上限" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <TextView android:id="@+id/tvDailyLimit" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_primary" android:textSize="13sp" android:textStyle="bold" />
+                </LinearLayout>
+                <SeekBar android:id="@+id/sbDailyLimit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:max="14" />
+
+                <TextView android:id="@+id/tvTodayStat" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textColor="@color/wx_text_hint" android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/btnTestProactive"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="14dp"
+                android:gravity="center"
+                android:text="✨ 立即触发一次主动对话（测试）"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

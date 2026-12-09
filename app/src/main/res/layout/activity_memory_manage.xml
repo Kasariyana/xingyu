@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/wx_bg"
+    android:orientation="vertical">
+
+    <!-- 顶栏 -->
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:background="@color/wx_bg"
+        android:paddingHorizontal="8dp">
+        <ImageView android:id="@+id/btnBack" android:layout_width="40dp" android:layout_height="40dp" android:layout_centerVertical="true" android:padding="8dp" android:src="@drawable/ic_back" />
+        <TextView android:id="@+id/title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_centerInParent="true" android:text="长期记忆" android:textColor="@color/wx_text_primary" android:textSize="17sp" android:textStyle="bold" />
+        <TextView android:id="@+id/btnAddMem" android:layout_width="wrap_content" android:layout_height="30dp" android:layout_alignParentEnd="true" android:layout_centerVertical="true" android:layout_marginEnd="8dp" android:background="@drawable/bg_send_btn" android:gravity="center" android:paddingHorizontal="12dp" android:text="+ 新增" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+    </RelativeLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/wx_divider" />
+
+    <!-- 现代化数据概览卡片 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_panel_item"
+        android:orientation="vertical"
+        android:padding="14dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+                <TextView android:id="@+id/tvStatTotal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="@color/wx_text_primary" android:textSize="20sp" android:textStyle="bold" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="总记忆" android:textColor="@color/wx_text_secondary" android:textSize="11sp" />
+            </LinearLayout>
+
+            <View android:layout_width="0.5dp" android:layout_height="28dp" android:layout_gravity="center_vertical" android:background="@color/wx_divider" />
+
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+                <TextView android:id="@+id/tvStatVec" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="@color/wx_green" android:textSize="20sp" android:textStyle="bold" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="已向量化" android:textColor="@color/wx_text_secondary" android:textSize="11sp" />
+            </LinearLayout>
+
+            <View android:layout_width="0.5dp" android:layout_height="28dp" android:layout_gravity="center_vertical" android:background="@color/wx_divider" />
+
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+                <TextView android:id="@+id/tvStatPin" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="#FA9D3B" android:textSize="20sp" android:textStyle="bold" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="核心置顶" android:textColor="@color/wx_text_secondary" android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginVertical="12dp" android:background="@color/wx_divider" />
+
+        <!-- 操作条 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btnSummarizeNow"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_weight="1.3"
+                android:background="@drawable/bg_send_btn"
+                android:gravity="center"
+                android:text="✨ 立即总结对话"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnPruneNow"
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_quote_box"
+                android:gravity="center"
+                android:text="遗忘清理"
+                android:textColor="@color/wx_text_primary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/btnClearAll"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginStart="8dp"
+                android:gravity="center"
+                android:paddingHorizontal="10dp"
+                android:text="清空"
+                android:textColor="@color/wx_red"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 搜索 + 按日期选择 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="6dp">
+
+        <EditText
+            android:id="@+id/etFilter"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_input_box"
+            android:hint="搜索记忆内容、关键词或日期..."
+            android:paddingHorizontal="12dp"
+            android:singleLine="true"
+            android:textColor="@color/wx_text_primary"
+            android:textColorHint="@color/wx_text_hint"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/btnPickDate"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_input_box"
+            android:gravity="center"
+            android:paddingHorizontal="12dp"
+            android:text="📅 日历"
+            android:textColor="@color/wx_green"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- 横向日期标签栏 -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="12dp"
+        android:paddingBottom="8dp"
+        android:scrollbars="none">
+        <LinearLayout android:id="@+id/dateChipContainer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" />
+    </HorizontalScrollView>
+
+    <!-- 记忆列表 + 空状态 -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recycler"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingTop="2dp"
+            android:paddingBottom="20dp" />
+
+        <TextView
+            android:id="@+id/tvEmptyMem"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:text="暂无记忆\n聊天达到一定轮数后自动整理，也可点击「立即总结对话」"
+            android:textColor="@color/wx_text_secondary"
+            android:textSize="13sp"
+            android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

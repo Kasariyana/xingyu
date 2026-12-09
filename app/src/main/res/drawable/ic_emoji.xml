@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="@color/wx_icon_tint"
+        android:strokeWidth="1.5"
+        android:pathData="M12,2.25A9.75,9.75 0,1 1,12 21.75A9.75,9.75 0,1 1,12 2.25Z" />
+    <path android:fillColor="@color/wx_icon_tint" android:pathData="M8.8,10m-1.15,0a1.15,1.15 0,1 1,2.3 0a1.15,1.15 0,1 1,-2.3 0" />
+    <path android:fillColor="@color/wx_icon_tint" android:pathData="M15.2,10m-1.15,0a1.15,1.15 0,1 1,2.3 0a1.15,1.15 0,1 1,-2.3 0" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="@color/wx_icon_tint"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M8.2,14.2 C9.2,16.4 14.8,16.4 15.8,14.2" />
+</vector>

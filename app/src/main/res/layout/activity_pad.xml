@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/wx_bg"
+    android:orientation="vertical">
+
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:background="@color/wx_bg"
+        android:paddingHorizontal="8dp">
+        <ImageView android:id="@+id/btnBack" android:layout_width="40dp" android:layout_height="40dp" android:layout_centerVertical="true" android:padding="8dp" android:src="@drawable/ic_back" />
+        <TextView android:id="@+id/tvTitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_centerInParent="true" android:text="情绪状态" android:textColor="@color/wx_text_primary" android:textSize="17sp" android:textStyle="bold" />
+    </RelativeLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/wx_divider" />
+
+    <ScrollView android:layout_width="match_parent" android:layout_height="match_parent">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="14dp">
+
+            <!-- 三维情绪雷达可视化卡片 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_panel_item"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:id="@+id/tvMoodBadge" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingHorizontal="12dp" android:paddingVertical="4dp" android:text="平和自然" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+                    <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="实线=实时 · 虚线=基线" android:textColor="@color/wx_text_hint" android:textSize="11sp" />
+                </LinearLayout>
+
+                <com.aichat.local.ui.PadChartView
+                    android:id="@+id/padChart"
+                    android:layout_width="match_parent"
+                    android:layout_height="240dp"
+                    android:layout_marginTop="6dp" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center" android:orientation="horizontal">
+                    <TextView android:id="@+id/btnResetPad" android:layout_width="wrap_content" android:layout_height="34dp" android:background="@drawable/bg_quote_box" android:gravity="center" android:paddingHorizontal="16dp" android:text="恢复为基线情绪" android:textColor="@color/wx_text_primary" android:textSize="13sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 开关卡片 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_panel_item"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="4dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="启用 PAD 情绪引擎" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swPadEnabled" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:id="@+id/rowPadInfluence" android:layout_width="match_parent" android:layout_height="52dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="情绪对回复的影响强度" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <TextView android:id="@+id/tvPadInfluence" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:id="@+id/rowPadMoodBlock" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingVertical="10dp">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="极端情绪时允许闹情绪不回" android:textColor="@color/wx_text_primary" android:textSize="14.5sp" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="极度生气或委屈时可能暂时冷战不回，主动哄或道歉可破冰" android:textColor="@color/wx_text_secondary" android:textSize="11.5sp" />
+                    </LinearLayout>
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swPadMoodBlock" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 现代化滑块调整性格基线 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_panel_item"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="性格情绪基线（自然回弹目标）" android:textColor="@color/wx_text_primary" android:textSize="15sp" android:textStyle="bold" />
+
+                <!-- P -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="愉悦度 (Pleasure)" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <TextView android:id="@+id/tvValP" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="+0.20" android:textColor="@color/wx_text_primary" android:textSize="13sp" android:textStyle="bold" />
+                </LinearLayout>
+                <SeekBar android:id="@+id/sbBaseP" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:max="200" android:progress="120" />
+
+                <!-- A -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="唤醒度 (Arousal)" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <TextView android:id="@+id/tvValA" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0.00" android:textColor="@color/wx_text_primary" android:textSize="13sp" android:textStyle="bold" />
+                </LinearLayout>
+                <SeekBar android:id="@+id/sbBaseA" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:max="200" android:progress="100" />
+
+                <!-- D -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="支配度 (Dominance)" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <TextView android:id="@+id/tvValD" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0.00" android:textColor="@color/wx_text_primary" android:textSize="13sp" android:textStyle="bold" />
+                </LinearLayout>
+                <SeekBar android:id="@+id/sbBaseD" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:max="200" android:progress="100" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

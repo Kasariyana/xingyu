@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/wx_bg"
+    android:orientation="vertical">
+
+    <!-- 顶部搜索栏（左侧返回按钮） -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="54dp"
+        android:background="@color/wx_bg"
+        android:gravity="center_vertical"
+        android:paddingStart="6dp"
+        android:paddingEnd="14dp">
+
+        <ImageView
+            android:id="@+id/btnBack"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:padding="8dp"
+            android:src="@drawable/ic_back"
+            android:contentDescription="返回" />
+
+        <EditText
+            android:id="@+id/etSearch"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_input_box"
+            android:hint="搜索聊天记录"
+            android:paddingHorizontal="12dp"
+            android:singleLine="true"
+            android:textColor="@color/wx_text_primary"
+            android:textColorHint="@color/wx_text_hint"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/wx_divider" />
+
+    <!-- 当前筛选模式状态条 -->
+    <LinearLayout
+        android:id="@+id/filterBar"
+        android:layout_width="match_parent"
+        android:layout_height="42dp"
+        android:background="@color/wx_surface"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvFilterLabel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/wx_text_primary"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnChangeDate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="14dp"
+            android:text="切换日期"
+            android:textColor="@color/wx_green"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/btnClearFilter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="返回"
+            android:textColor="@color/wx_text_secondary"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <!-- 微信风格：按指定内容快速查找面板 -->
+    <LinearLayout
+        android:id="@+id/quickCategoryPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="32dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="搜索指定内容"
+            android:textColor="@color/wx_text_hint"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/bg_panel_item"
+            android:orientation="horizontal"
+            android:paddingVertical="18dp">
+
+            <TextView
+                android:id="@+id/catDate"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:paddingVertical="6dp"
+                android:text="日期"
+                android:textColor="#576B95"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <View android:layout_width="0.5dp" android:layout_height="20dp" android:layout_gravity="center_vertical" android:background="@color/wx_divider" />
+
+            <TextView
+                android:id="@+id/catImage"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:paddingVertical="6dp"
+                android:text="图片"
+                android:textColor="#576B95"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <View android:layout_width="0.5dp" android:layout_height="20dp" android:layout_gravity="center_vertical" android:background="@color/wx_divider" />
+
+            <TextView
+                android:id="@+id/catFile"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:paddingVertical="6dp"
+                android:text="文件"
+                android:textColor="#576B95"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <View android:layout_width="0.5dp" android:layout_height="20dp" android:layout_gravity="center_vertical" android:background="@color/wx_divider" />
+
+            <TextView
+                android:id="@+id/catLink"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:paddingVertical="6dp"
+                android:text="链接"
+                android:textColor="#576B95"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recycler"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingVertical="6dp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tvEmptySearch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:text="暂无相关聊天记录"
+            android:textColor="@color/wx_text_secondary"
+            android:textSize="14sp"
+            android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

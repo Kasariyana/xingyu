@@ -1,0 +1,339 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/wx_bg"
+    android:orientation="vertical">
+
+    <!-- 顶部进度与标题 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="28dp"
+        android:paddingBottom="12dp">
+
+        <ImageView
+            android:id="@+id/ivAppIcon"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:src="@drawable/ic_launcher_app" />
+
+        <TextView
+            android:id="@+id/tvStepBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="步骤 1 / 4"
+            android:textColor="@color/wx_green"
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvStepTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="配置对话模型 (LLM)"
+            android:textColor="@color/wx_text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvStepSub"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center"
+            android:text="默认推荐 DeepSeek，也可自由切换其他主流模型渠道"
+            android:textColor="@color/wx_text_secondary"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingBottom="16dp">
+
+            <!-- STEP 1: LLM 配置 -->
+            <LinearLayout
+                android:id="@+id/stepLlm"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_panel_item"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="选择模型渠道" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                <TextView android:id="@+id/tvLlmPreset" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="12dp" android:background="@drawable/bg_input_box" android:gravity="center_vertical" android:paddingHorizontal="12dp" android:text="DeepSeek" android:textColor="@color/wx_text_primary" android:textSize="14sp" android:textStyle="bold" />
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="API 地址" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                <EditText android:id="@+id/etLlmUrl" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="12dp" android:background="@drawable/bg_input_box" android:inputType="textUri" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="API Key" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                <EditText android:id="@+id/etLlmKey" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="12dp" android:background="@drawable/bg_input_box" android:hint="填写你的 API Key（Ollama 本地可留空）" android:inputType="textPassword" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textColorHint="@color/wx_text_hint" android:textSize="14sp" />
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="模型名称" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:gravity="center_vertical" android:orientation="horizontal">
+                    <EditText android:id="@+id/etLlmModel" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:background="@drawable/bg_input_box" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+                    <TextView android:id="@+id/btnObFetchLlm" android:layout_width="wrap_content" android:layout_height="42dp" android:layout_marginStart="8dp" android:background="@drawable/bg_quote_box" android:gravity="center" android:paddingHorizontal="12dp" android:text="获取模型" android:textColor="@color/wx_green" android:textSize="13sp" android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- STEP 2: 语音识别 (ASR) 模型配置 -->
+            <LinearLayout
+                android:id="@+id/stepAsr"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_panel_item"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:visibility="gone">
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="语音识别方式" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                <TextView android:id="@+id/tvAsrPreset" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="12dp" android:background="@drawable/bg_input_box" android:gravity="center_vertical" android:paddingHorizontal="12dp" android:text="本机离线语音模型（推荐）" android:textColor="@color/wx_text_primary" android:textSize="14sp" android:textStyle="bold" />
+
+                <!-- 离线语音模型下载区 -->
+                <LinearLayout
+                    android:id="@+id/boxObLocalAsr"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView android:id="@+id/tvObAsrStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <ProgressBar android:id="@+id/pbObAsr" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:max="100" android:visibility="gone" />
+                    <TextView android:id="@+id/btnObDownloadAsr" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="10dp" android:gravity="center" android:text="下载离线中文语音模型" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- 在线 ASR 配置区 -->
+                <LinearLayout
+                    android:id="@+id/boxObRemoteAsr"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="API 地址" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                    <EditText android:id="@+id/etAsrUrl" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="10dp" android:background="@drawable/bg_input_box" android:inputType="textUri" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="API Key" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                    <EditText android:id="@+id/etAsrKey" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="10dp" android:background="@drawable/bg_input_box" android:inputType="textPassword" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="模型名称" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                    <EditText android:id="@+id/etAsrModel" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:background="@drawable/bg_input_box" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- STEP 3: TTS 渠道选择 -->
+            <LinearLayout
+                android:id="@+id/stepTts"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_panel_item"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:visibility="gone">
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="语音合成渠道" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                <TextView android:id="@+id/tvTtsPreset" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="12dp" android:background="@drawable/bg_input_box" android:gravity="center_vertical" android:paddingHorizontal="12dp" android:text="系统 TTS（本机离线）" android:textColor="@color/wx_text_primary" android:textSize="14sp" android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvSysTtsHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_quote_box"
+                    android:padding="12dp"
+                    android:text="已默认选用手机自带系统 TTS，免费离线可用、无需填写密钥。如需更拟真的音色，可点击上方切换小米 MiMo 或 OpenAI TTS。"
+                    android:textColor="@color/wx_text_secondary"
+                    android:textSize="13sp" />
+
+                <LinearLayout
+                    android:id="@+id/boxTtsRemote"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="API 地址" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                    <EditText android:id="@+id/etTtsUrl" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="10dp" android:background="@drawable/bg_input_box" android:inputType="textUri" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="API Key" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                    <EditText android:id="@+id/etTtsKey" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="10dp" android:background="@drawable/bg_input_box" android:inputType="textPassword" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="模型名称" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                    <EditText android:id="@+id/etTtsModel" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="10dp" android:background="@drawable/bg_input_box" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="默认音色" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                    <EditText android:id="@+id/etTtsVoice" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:background="@drawable/bg_input_box" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- STEP 4: 向量模型 + Rerank 开关与配置 -->
+            <LinearLayout
+                android:id="@+id/stepEmb"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_panel_item"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="向量模型 (Embedding)" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                    <TextView android:id="@+id/tvEmbPreset" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="10dp" android:background="@drawable/bg_input_box" android:gravity="center_vertical" android:paddingHorizontal="12dp" android:text="本机离线向量模型 (BGE-zh)" android:textColor="@color/wx_text_primary" android:textSize="14sp" android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:id="@+id/boxObLocalEmb"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <TextView android:id="@+id/tvObLocalEmbStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_secondary" android:textSize="12.5sp" />
+                        <ProgressBar android:id="@+id/pbObLocalEmb" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:max="100" android:visibility="gone" />
+                        <TextView android:id="@+id/btnObDownloadEmb" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="8dp" android:gravity="center" android:text="下载 BGE 中文离线向量模型 (~24MB)" android:textColor="#FFFFFF" android:textSize="13.5sp" android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/boxObRemoteEmb"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="API 地址" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                        <EditText android:id="@+id/etEmbUrl" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="10dp" android:background="@drawable/bg_input_box" android:inputType="textUri" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="API Key" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                        <EditText android:id="@+id/etEmbKey" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="10dp" android:background="@drawable/bg_input_box" android:inputType="textPassword" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="模型名称" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                        <EditText android:id="@+id/etEmbModel" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:background="@drawable/bg_input_box" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="提醒：后续若切换不同的向量模型，需在角色「长期记忆管理」中重建向量索引。"
+                        android:textColor="@color/wx_text_hint"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+
+                <!-- Rerank 开关与配置卡片（支持本机离线 ONNX 或在线 Rerank） -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_panel_item"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="36dp" android:gravity="center_vertical">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="启用 Rerank 重排序模型" android:textColor="@color/wx_text_primary" android:textSize="14.5sp" android:textStyle="bold" />
+                        <androidx.appcompat.widget.SwitchCompat android:id="@+id/swObRerank" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/boxObRerank"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Rerank 渠道" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                        <TextView android:id="@+id/tvRerankPreset" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="10dp" android:background="@drawable/bg_input_box" android:gravity="center_vertical" android:paddingHorizontal="12dp" android:text="本机离线重排序模型 (ONNX)" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+
+                        <LinearLayout
+                            android:id="@+id/boxObLocalRerank"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
+
+                            <TextView android:id="@+id/tvObLocalRerankStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_secondary" android:textSize="12.5sp" />
+                            <ProgressBar android:id="@+id/pbObLocalRerank" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:max="100" android:visibility="gone" />
+                            <TextView android:id="@+id/btnObDownloadRerank" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="8dp" android:gravity="center" android:text="下载本机离线 Rerank 模型 (~23MB)" android:textColor="#FFFFFF" android:textSize="13.5sp" android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/boxObRemoteRerank"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="API 地址" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                            <EditText android:id="@+id/etRerankUrl" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="10dp" android:background="@drawable/bg_input_box" android:inputType="textUri" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="API Key" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                            <EditText android:id="@+id/etRerankKey" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="10dp" android:background="@drawable/bg_input_box" android:inputType="textPassword" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="模型名称" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                            <EditText android:id="@+id/etRerankModel" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:background="@drawable/bg_input_box" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- 底部三栏导航：左下「稍后配置」、中间「跳过」、右下「下一步 / 完成」 -->
+    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/wx_divider" />
+
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:background="@color/wx_surface"
+        android:paddingHorizontal="16dp">
+
+        <TextView
+            android:id="@+id/btnSkipLater"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_alignParentStart="true"
+            android:layout_centerVertical="true"
+            android:gravity="center"
+            android:paddingHorizontal="8dp"
+            android:text="稍后配置"
+            android:textColor="@color/wx_text_secondary"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/btnSkipStep"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_centerInParent="true"
+            android:gravity="center"
+            android:paddingHorizontal="14dp"
+            android:text="跳过"
+            android:textColor="@color/wx_text_secondary"
+            android:textSize="14.5sp" />
+
+        <TextView
+            android:id="@+id/btnNextStep"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true"
+            android:gravity="center"
+            android:minWidth="88dp"
+            android:paddingHorizontal="20dp"
+            android:text="下一步"
+            android:textColor="#FFFFFF"
+            android:textSize="14.5sp"
+            android:textStyle="bold" />
+    </RelativeLayout>
+</LinearLayout>

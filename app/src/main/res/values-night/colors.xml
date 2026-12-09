@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wx_bg">#111111</color>
+    <color name="wx_surface">#191919</color>
+    <color name="wx_surface_pressed">#262626</color>
+    <color name="wx_pinned_bg">#202020</color>
+    <color name="wx_divider">#2C2C2C</color>
+    <color name="wx_green">#07C160</color>
+    <color name="wx_green_pressed">#06AD56</color>
+    <color name="wx_red">#FA5151</color>
+    <color name="wx_text_primary">#E5E5E5</color>
+    <color name="wx_text_secondary">#888888</color>
+    <color name="wx_text_hint">#5C5C5C</color>
+    <color name="wx_bubble_self">#2B8A4E</color>
+    <color name="wx_bubble_other">#2C2C2C</color>
+    <color name="wx_input_bar_bg">#1E1E1E</color>
+    <color name="wx_input_bg">#2A2A2A</color>
+    <color name="wx_quote_bg">#262626</color>
+    <color name="wx_nav_bg">#1E1E1E</color>
+    <color name="wx_nav_inactive">#B8B8B8</color>
+    <color name="wx_icon_tint">#E5E5E5</color>
+</resources>

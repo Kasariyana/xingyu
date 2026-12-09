@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/wx_bg"
+    android:orientation="vertical">
+
+    <RelativeLayout android:layout_width="match_parent" android:layout_height="52dp" android:background="@color/wx_bg" android:paddingHorizontal="8dp">
+        <ImageView android:id="@+id/btnBack" android:layout_width="40dp" android:layout_height="40dp" android:layout_centerVertical="true" android:padding="8dp" android:src="@drawable/ic_back" />
+        <TextView android:id="@+id/title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_centerInParent="true" android:text="编辑供应商" android:textColor="@color/wx_text_primary" android:textSize="17sp" android:textStyle="bold" />
+        <TextView android:id="@+id/btnSave" android:layout_width="wrap_content" android:layout_height="30dp" android:layout_alignParentEnd="true" android:layout_centerVertical="true" android:layout_marginEnd="8dp" android:background="@drawable/bg_send_btn" android:gravity="center" android:paddingHorizontal="14dp" android:text="保存" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+    </RelativeLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/wx_divider" />
+
+    <ScrollView android:layout_width="match_parent" android:layout_height="match_parent">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp">
+
+            <!-- 基础连接卡片 -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_panel_item" android:orientation="vertical" android:padding="16dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="渠道名称" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                <EditText android:id="@+id/etName" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="12dp" android:background="@drawable/bg_input_box" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+
+                <LinearLayout android:id="@+id/rowProtocol" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp" android:orientation="vertical" android:visibility="gone">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="接口协议" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                    <TextView android:id="@+id/tvProtocol" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:background="@drawable/bg_input_box" android:gravity="center_vertical" android:paddingHorizontal="12dp" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+                </LinearLayout>
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="API 地址" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                <EditText android:id="@+id/etUrl" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:layout_marginBottom="12dp" android:background="@drawable/bg_input_box" android:inputType="textUri" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="API Key" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                <EditText android:id="@+id/etKey" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:background="@drawable/bg_input_box" android:hint="本地模型可留空" android:inputType="textPassword" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textColorHint="@color/wx_text_hint" android:textSize="14sp" />
+
+                <!-- 非 LLM 单模型输入行 -->
+                <LinearLayout android:id="@+id/rowSingleModel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="模型名称" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:gravity="center_vertical" android:orientation="horizontal">
+                        <EditText android:id="@+id/etModel" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:background="@drawable/bg_input_box" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+                        <TextView android:id="@+id/btnFetchModels" android:layout_width="wrap_content" android:layout_height="42dp" android:layout_marginStart="8dp" android:background="@drawable/bg_quote_box" android:gravity="center" android:paddingHorizontal="14dp" android:text="获取模型" android:textColor="@color/wx_green" android:textSize="13sp" android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/rowVoice" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="vertical" android:visibility="gone">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="默认音色" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:gravity="center_vertical" android:orientation="horizontal">
+                        <EditText android:id="@+id/etVoice" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:background="@drawable/bg_input_box" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+                        <TextView android:id="@+id/btnPickVoice" android:layout_width="wrap_content" android:layout_height="42dp" android:layout_marginStart="8dp" android:background="@drawable/bg_quote_box" android:gravity="center" android:paddingHorizontal="14dp" android:text="预设音色" android:textColor="@color/wx_green" android:textSize="13sp" android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- LLM 多模型管理卡片（支持自动获取勾选添加 / 手动添加 / 删除 / 单模型参数） -->
+            <LinearLayout android:id="@+id/cardModelManager" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_panel_item" android:orientation="vertical" android:padding="16dp" android:visibility="gone">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="渠道模型列表" android:textColor="@color/wx_text_primary" android:textSize="15sp" android:textStyle="bold" />
+
+                    <TextView android:id="@+id/btnFetchLlmModels" android:layout_width="wrap_content" android:layout_height="32dp" android:background="@drawable/bg_quote_box" android:gravity="center" android:paddingHorizontal="12dp" android:text="自动获取" android:textColor="@color/wx_green" android:textSize="12.5sp" android:textStyle="bold" />
+
+                    <TextView android:id="@+id/btnManualAddModel" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginStart="8dp" android:background="@drawable/bg_quote_box" android:gravity="center" android:paddingHorizontal="12dp" android:text="+ 手动" android:textColor="@color/wx_text_primary" android:textSize="12.5sp" />
+                </LinearLayout>
+
+                <TextView android:id="@+id/tvModelsEmpty" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:gravity="center" android:paddingVertical="12dp" android:text="暂未添加模型，点击「自动获取」或「+ 手动」添加" android:textColor="@color/wx_text_hint" android:textSize="13sp" android:visibility="gone" />
+
+                <LinearLayout android:id="@+id/modelsContainer" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="vertical" />
+            </LinearLayout>
+
+            <!-- 本机离线向量模型管理卡片（仅 local_emb 显示） -->
+            <LinearLayout android:id="@+id/cardLocalEmb" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_panel_item" android:orientation="vertical" android:padding="16dp" android:visibility="gone">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="本机离线向量模型" android:textColor="@color/wx_text_primary" android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tvLocalEmbStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                <ProgressBar android:id="@+id/pbLocalEmb" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:max="100" android:visibility="gone" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                    <TextView android:id="@+id/btnDownloadLocalEmb" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1" android:background="@drawable/bg_send_btn" android:gravity="center" android:text="下载离线向量模型" android:textColor="#FFFFFF" android:textSize="13.5sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/btnDeleteLocalEmb" android:layout_width="wrap_content" android:layout_height="38dp" android:layout_marginStart="10dp" android:background="@drawable/bg_quote_box" android:gravity="center" android:paddingHorizontal="14dp" android:text="删除" android:textColor="@color/wx_red" android:textSize="13sp" android:visibility="gone" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 测试与删除 -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:orientation="horizontal">
+                <TextView android:id="@+id/btnTest" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:background="@drawable/bg_panel_item" android:gravity="center" android:text="测试连接" android:textColor="@color/wx_green" android:textSize="14sp" android:textStyle="bold" />
+                <TextView android:id="@+id/btnDelete" android:layout_width="wrap_content" android:layout_height="42dp" android:layout_marginStart="10dp" android:background="@drawable/bg_panel_item" android:gravity="center" android:paddingHorizontal="20dp" android:text="删除" android:textColor="@color/wx_red" android:textSize="14sp" android:visibility="gone" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

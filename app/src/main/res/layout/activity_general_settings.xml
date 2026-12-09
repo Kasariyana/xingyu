@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/wx_bg"
+    android:orientation="vertical">
+
+    <RelativeLayout android:layout_width="match_parent" android:layout_height="52dp" android:background="@color/wx_bg" android:paddingHorizontal="8dp">
+        <ImageView android:id="@+id/btnBack" android:layout_width="40dp" android:layout_height="40dp" android:layout_centerVertical="true" android:padding="8dp" android:src="@drawable/ic_back" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_centerInParent="true" android:text="通用与备份" android:textColor="@color/wx_text_primary" android:textSize="17sp" android:textStyle="bold" />
+    </RelativeLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/wx_divider" />
+
+    <ScrollView android:layout_width="match_parent" android:layout_height="match_parent">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp">
+
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:layout_marginBottom="6dp" android:text="外观与通知" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_panel_item" android:orientation="vertical">
+                <LinearLayout android:id="@+id/rowTheme" android:layout_width="match_parent" android:layout_height="54dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="深色模式" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <TextView android:id="@+id/tvTheme" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginHorizontal="16dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:id="@+id/rowAccentColor" android:layout_width="match_parent" android:layout_height="54dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="主题颜色" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <View android:id="@+id/viewAccentDot" android:layout_width="18dp" android:layout_height="18dp" android:layout_marginEnd="6dp" />
+                    <TextView android:id="@+id/tvAccentName" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginHorizontal="16dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:id="@+id/rowNotify" android:layout_width="match_parent" android:layout_height="54dp" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="新消息系统通知" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swNotify" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginHorizontal="16dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:id="@+id/rowNotifySound" android:layout_width="match_parent" android:layout_height="54dp" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="消息提示音" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swNotifySound" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginHorizontal="16dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:id="@+id/rowNotifyVibrate" android:layout_width="match_parent" android:layout_height="54dp" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="消息振动" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swNotifyVibrate" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:layout_marginTop="14dp" android:layout_marginBottom="6dp" android:text="配置备份" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_panel_item" android:orientation="vertical">
+                <LinearLayout android:id="@+id/rowExportConfig" android:layout_width="match_parent" android:layout_height="54dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="导出配置文件" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <ImageView android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/ic_chevron" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginHorizontal="16dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:id="@+id/rowImportConfig" android:layout_width="match_parent" android:layout_height="54dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="导入配置文件" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <ImageView android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/ic_chevron" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_panel_item" android:orientation="vertical">
+                <TextView android:id="@+id/rowAbout" android:layout_width="match_parent" android:layout_height="54dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:paddingHorizontal="16dp" android:text="关于星语" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

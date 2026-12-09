@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/wx_bg"
+    android:orientation="vertical">
+
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:background="@color/wx_bg"
+        android:paddingHorizontal="8dp">
+        <ImageView android:id="@+id/btnBack" android:layout_width="40dp" android:layout_height="40dp" android:layout_centerVertical="true" android:padding="8dp" android:src="@drawable/ic_back" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_centerInParent="true" android:text="情绪、日程与主动对话" android:textColor="@color/wx_text_primary" android:textSize="17sp" android:textStyle="bold" />
+    </RelativeLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/wx_divider" />
+
+    <ScrollView android:layout_width="match_parent" android:layout_height="match_parent">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="28dp">
+
+            <!-- 一、PAD 情绪系统 -->
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="16dp" android:paddingTop="14dp" android:paddingBottom="6dp" android:text="PAD 三维情绪（愉悦 P / 唤醒 A / 支配 D）" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/wx_surface" android:orientation="vertical">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="启用 PAD 情绪影响对话" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swPadEnabled" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginStart="16dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingVertical="12dp">
+                    <TextView android:id="@+id/tvPadStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/wx_green" android:textSize="14sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/tvPadBaseline" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                        <TextView android:id="@+id/btnEditBaseline" android:layout_width="wrap_content" android:layout_height="32dp" android:background="@drawable/bg_quote_box" android:gravity="center" android:paddingHorizontal="12dp" android:text="调整性格基线" android:textColor="@color/wx_text_primary" android:textSize="12sp" />
+                        <TextView android:id="@+id/btnResetPad" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginStart="10dp" android:background="@drawable/bg_quote_box" android:gravity="center" android:paddingHorizontal="12dp" android:text="重置为基线" android:textColor="@color/wx_green" android:textSize="12sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 二、每日逐小时日程与延迟回复 -->
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="16dp" android:paddingTop="14dp" android:paddingBottom="6dp" android:text="每日逐小时日程与真实作息延迟" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/wx_surface" android:orientation="vertical">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="启用每日日程（状态注入对话）" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swScheduleEnabled" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginStart="16dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:id="@+id/rowViewSchedule" android:layout_width="match_parent" android:layout_height="52dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="今日日程表（查看 / 重新生成）" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <TextView android:id="@+id/tvCurSchedule" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxWidth="140dp" android:ellipsize="end" android:singleLine="true" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginStart="16dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="按状态延迟回复（忙时延回/睡时醒回）" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swDelayReply" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginStart="16dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:id="@+id/rowBusyDelay" android:layout_width="match_parent" android:layout_height="52dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="忙碌延迟范围" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <TextView android:id="@+id/tvBusyDelay" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginStart="16dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="睡眠时允许「拍一拍」叫醒" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swWakePoke" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 三、主动对话 -->
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="16dp" android:paddingTop="14dp" android:paddingBottom="6dp" android:text="主动对话（受全局免打扰与冷却上限保护）" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/wx_surface" android:orientation="vertical">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="允许角色主动发起聊天" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swProactive" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginStart="16dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:id="@+id/rowProactiveLevel" android:layout_width="match_parent" android:layout_height="52dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="主动意愿强度" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <TextView android:id="@+id/tvProactiveLevel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginStart="16dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:id="@+id/rowProactiveLimits" android:layout_width="match_parent" android:layout_height="52dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:paddingHorizontal="16dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="冷却间隔与每日上限" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <TextView android:id="@+id/tvProactiveLimits" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginStart="16dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="14dp">
+                    <TextView android:id="@+id/btnTestProactive" android:layout_width="match_parent" android:layout_height="38dp" android:background="@drawable/bg_quote_box" android:gravity="center" android:text="✨ 立即触发一次主动对话（测试）" android:textColor="@color/wx_green" android:textSize="13sp" android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

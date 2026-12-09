@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/wx_bg"
+    android:orientation="vertical">
+
+    <RelativeLayout android:layout_width="match_parent" android:layout_height="52dp" android:background="@color/wx_bg" android:paddingHorizontal="8dp">
+        <ImageView android:id="@+id/btnBack" android:layout_width="40dp" android:layout_height="40dp" android:layout_centerVertical="true" android:padding="8dp" android:src="@drawable/ic_back" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_centerInParent="true" android:text="长期记忆" android:textColor="@color/wx_text_primary" android:textSize="17sp" android:textStyle="bold" />
+        <TextView android:id="@+id/btnSave" android:layout_width="wrap_content" android:layout_height="30dp" android:layout_alignParentEnd="true" android:layout_centerVertical="true" android:layout_marginEnd="8dp" android:background="@drawable/bg_send_btn" android:gravity="center" android:paddingHorizontal="14dp" android:text="保存" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+    </RelativeLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/wx_divider" />
+
+    <ScrollView android:layout_width="match_parent" android:layout_height="match_parent">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp">
+
+            <!-- 总结模型与基础参数 -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_panel_item" android:orientation="vertical" android:padding="16dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="44dp" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="启用全局长期记忆" android:textColor="@color/wx_text_primary" android:textSize="15sp" android:textStyle="bold" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swEnabled" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="总结专用模型" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                <TextView android:id="@+id/tvSummaryModel" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="5dp" android:background="@drawable/bg_input_box" android:gravity="center_vertical" android:paddingHorizontal="12dp" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="horizontal">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="自动总结轮数" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                        <EditText android:id="@+id/etTriggerTurns" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="4dp" android:background="@drawable/bg_input_box" android:gravity="center" android:inputType="number" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="提取短语数量" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                        <EditText android:id="@+id/etKeywordCount" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="4dp" android:background="@drawable/bg_input_box" android:gravity="center" android:inputType="number" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="记忆总结提示词" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                    <TextView android:id="@+id/btnResetPrompt" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="恢复默认" android:textColor="@color/wx_green" android:textSize="12sp" android:textStyle="bold" />
+                </LinearLayout>
+                <EditText android:id="@+id/etPrompt" android:layout_width="match_parent" android:layout_height="176dp" android:layout_marginTop="6dp" android:background="@drawable/bg_input_box" android:gravity="top|start" android:padding="10dp" android:textColor="@color/wx_text_primary" android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- 检索权重卡片 -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_panel_item" android:orientation="vertical" android:padding="16dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="检索融合权重" android:textColor="@color/wx_text_primary" android:textSize="15sp" android:textStyle="bold" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="horizontal">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="向量" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                        <EditText android:id="@+id/etWVec" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="4dp" android:background="@drawable/bg_input_box" android:gravity="center" android:inputType="numberDecimal" android:textColor="@color/wx_text_primary" android:textSize="13sp" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="词法" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                        <EditText android:id="@+id/etWKw" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="4dp" android:background="@drawable/bg_input_box" android:gravity="center" android:inputType="numberDecimal" android:textColor="@color/wx_text_primary" android:textSize="13sp" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="重要度" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                        <EditText android:id="@+id/etWImp" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="4dp" android:background="@drawable/bg_input_box" android:gravity="center" android:inputType="numberDecimal" android:textColor="@color/wx_text_primary" android:textSize="13sp" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="时效性" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                        <EditText android:id="@+id/etWRec" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="4dp" android:background="@drawable/bg_input_box" android:gravity="center" android:inputType="numberDecimal" android:textColor="@color/wx_text_primary" android:textSize="13sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 遗忘机制卡片 -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_panel_item" android:orientation="vertical" android:padding="16dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="44dp" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="启用艾宾浩斯遗忘机制" android:textColor="@color/wx_text_primary" android:textSize="15sp" android:textStyle="bold" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swForget" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="半衰期/天" android:textColor="@color/wx_text_secondary" android:textSize="11sp" />
+                        <EditText android:id="@+id/etHalfLife" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="4dp" android:background="@drawable/bg_input_box" android:gravity="center" android:inputType="numberDecimal" android:textColor="@color/wx_text_primary" android:textSize="13sp" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="淘汰阈值" android:textColor="@color/wx_text_secondary" android:textSize="11sp" />
+                        <EditText android:id="@+id/etForgetThresh" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="4dp" android:background="@drawable/bg_input_box" android:gravity="center" android:inputType="numberDecimal" android:textColor="@color/wx_text_primary" android:textSize="13sp" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="保护期/天" android:textColor="@color/wx_text_secondary" android:textSize="11sp" />
+                        <EditText android:id="@+id/etGraceDays" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="4dp" android:background="@drawable/bg_input_box" android:gravity="center" android:inputType="number" android:textColor="@color/wx_text_primary" android:textSize="13sp" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:orientation="vertical">
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="单角色上限" android:textColor="@color/wx_text_secondary" android:textSize="11sp" />
+                        <EditText android:id="@+id/etMaxCap" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="4dp" android:background="@drawable/bg_input_box" android:gravity="center" android:inputType="number" android:textColor="@color/wx_text_primary" android:textSize="13sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 覆盖机制卡片 -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_panel_item" android:orientation="vertical" android:padding="16dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="44dp" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="启用记忆演进覆盖与去重" android:textColor="@color/wx_text_primary" android:textSize="15sp" android:textStyle="bold" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swOverwrite" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="相似度自动覆盖阈值" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+                <EditText android:id="@+id/etOverwriteSim" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="5dp" android:background="@drawable/bg_input_box" android:inputType="numberDecimal" android:paddingHorizontal="12dp" android:singleLine="true" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+            </LinearLayout>
+
+            <!-- 长期记忆自动备份卡片 -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:background="@drawable/bg_panel_item" android:orientation="vertical" android:padding="16dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="44dp" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="启用长期记忆自动备份" android:textColor="@color/wx_text_primary" android:textSize="15sp" android:textStyle="bold" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swAutoBackup" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/rowBackupFreq" android:layout_width="match_parent" android:layout_height="44dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="自动备份频率" android:textColor="@color/wx_text_secondary" android:textSize="13.5sp" />
+                    <TextView android:id="@+id/tvBackupFreq" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="每天" android:textColor="@color/wx_text_primary" android:textSize="13.5sp" />
+                    <ImageView android:layout_width="14dp" android:layout_height="14dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" />
+                </LinearLayout>
+
+                <TextView android:id="@+id/tvLastBackup" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="@color/wx_text_hint" android:textSize="12sp" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                    <TextView android:id="@+id/btnBackupNow" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:background="@drawable/bg_quote_box" android:gravity="center" android:text="立即备份" android:textColor="@color/wx_green" android:textSize="13sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/btnRestoreBackup" android:layout_width="0dp" android:layout_height="36dp" android:layout_marginStart="10dp" android:layout_weight="1" android:background="@drawable/bg_quote_box" android:gravity="center" android:text="从备份恢复" android:textColor="@color/wx_text_primary" android:textSize="13sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

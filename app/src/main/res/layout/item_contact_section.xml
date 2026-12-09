@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/sectionTitle"
+    android:layout_width="match_parent"
+    android:layout_height="28dp"
+    android:background="@color/wx_bg"
+    android:gravity="center_vertical"
+    android:paddingHorizontal="16dp"
+    android:textSize="12sp"
+    android:textColor="@color/wx_text_secondary" />

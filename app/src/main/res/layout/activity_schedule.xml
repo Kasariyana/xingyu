@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/wx_bg"
+    android:orientation="vertical">
+
+    <!-- 顶栏 -->
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:background="@color/wx_bg"
+        android:paddingHorizontal="8dp">
+        <ImageView android:id="@+id/btnBack" android:layout_width="40dp" android:layout_height="40dp" android:layout_centerVertical="true" android:padding="8dp" android:src="@drawable/ic_back" />
+        <TextView android:id="@+id/tvTitle" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_centerInParent="true" android:text="每日日程" android:textColor="@color/wx_text_primary" android:textSize="17sp" android:textStyle="bold" />
+        <TextView android:id="@+id/btnRegen" android:layout_width="wrap_content" android:layout_height="30dp" android:layout_alignParentEnd="true" android:layout_centerVertical="true" android:layout_marginEnd="8dp" android:gravity="center" android:paddingHorizontal="12dp" android:text="✨ 生成" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+    </RelativeLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/wx_divider" />
+
+    <!-- 主题化日期选择栏 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:background="@color/wx_surface"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp">
+
+        <TextView android:id="@+id/btnPrevDay" android:layout_width="36dp" android:layout_height="36dp" android:gravity="center" android:text="‹" android:textColor="@color/wx_text_primary" android:textSize="22sp" />
+
+        <TextView
+            android:id="@+id/tvSelectedDate"
+            android:layout_width="0dp"
+            android:layout_height="34dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="2026-12-09"
+            android:textColor="@color/wx_text_primary"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView android:id="@+id/btnNextDay" android:layout_width="36dp" android:layout_height="36dp" android:gravity="center" android:text="›" android:textColor="@color/wx_text_primary" android:textSize="22sp" />
+
+        <TextView
+            android:id="@+id/btnPickDate"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_quote_box"
+            android:gravity="center"
+            android:paddingHorizontal="10dp"
+            android:text="日历"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/wx_divider" />
+
+    <ScrollView android:layout_width="match_parent" android:layout_height="match_parent">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="28dp">
+
+            <!-- 日程时间轴容器 -->
+            <LinearLayout
+                android:id="@+id/timelineContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingTop="10dp" />
+
+            <TextView
+                android:id="@+id/tvEmptySched"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:padding="28dp"
+                android:text="当天暂无日程\n点击右上角「✨ 生成」由 AI 根据人设与记忆自动规划"
+                android:textColor="@color/wx_text_secondary"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <!-- 现代化作息与延迟设置卡片 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="14dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_panel_item"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="作息与延迟回复策略" android:textColor="@color/wx_text_primary" android:textSize="15sp" android:textStyle="bold" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="8dp" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="启用每日日程" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swScheduleEnabled" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="按状态延迟回复" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swDelayReply" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="睡眠时允许「拍一拍」叫醒" android:textColor="@color/wx_text_primary" android:textSize="14sp" />
+                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swWakePoke" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/boxPokeAwakeMin" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:orientation="vertical">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="叫醒后再次入睡时间" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                        <TextView android:id="@+id/tvPokeAwakeMin" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_primary" android:textSize="13sp" android:textStyle="bold" />
+                    </LinearLayout>
+                    <SeekBar android:id="@+id/sbPokeAwakeMin" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:max="23" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginVertical="10dp" android:background="@color/wx_divider" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="忙碌最短延迟" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <TextView android:id="@+id/tvMinDelay" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_primary" android:textSize="13sp" android:textStyle="bold" />
+                </LinearLayout>
+                <SeekBar android:id="@+id/sbMinDelay" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:max="60" />
+
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:gravity="center_vertical">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="忙碌最长延迟" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <TextView android:id="@+id/tvMaxDelay" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/wx_text_primary" android:textSize="13sp" android:textStyle="bold" />
+                </LinearLayout>
+                <SeekBar android:id="@+id/sbMaxDelay" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:max="120" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>
