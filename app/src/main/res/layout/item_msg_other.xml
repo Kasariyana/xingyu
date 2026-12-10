@@ -211,6 +211,18 @@
             </LinearLayout>
         </LinearLayout>
 
+        <ImageView
+            android:id="@+id/mdExternalImage"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginStart="6dp"
+            android:adjustViewBounds="true"
+            android:maxWidth="220dp"
+            android:maxHeight="260dp"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/voiceTranscript"
             android:layout_width="wrap_content"

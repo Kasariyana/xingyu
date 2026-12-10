@@ -438,16 +438,21 @@ object ChatEngine {
                 val buf = StringBuilder()
                 val emittedAny = booleanArrayOf(false)
                 val pendingImages = mutableListOf<String>()
+                val pendingMdImages = mutableListOf<String>()
                 val pendingMusics = mutableListOf<MusicCardData>()
                 val res = LlmClient.chatStream(llm, llmMessages) { delta ->
                     buf.append(delta)
+                    // 流式缓冲中若检测到富 Markdown 结构，暂不中途切分，等待结束整体处理
+                    if (containsRichMarkdown(buf.toString())) return@chatStream
                     val ready = extractReadySegments(buf, rule)
                     for (seg in ready) {
                         val noPad = PadEngine.extractAndApply(db, latestChar, seg)
                         val noSkill = if (skillsEnabled) SkillEngine.extractAndExecuteActionTags(ctx, db, latestChar, noPad) else noPad
                         val (noMusic, musics) = extractMusicTags(noSkill)
                         pendingMusics.addAll(musics)
-                        val (cleanText, imgs) = extractImageTags(noMusic, latestChar)
+                        val (noMdImg, mdImgs) = extractMarkdownImageUrls(noMusic)
+                        pendingMdImages.addAll(mdImgs)
+                        val (cleanText, imgs) = extractImageTags(noMdImg, latestChar)
                         pendingImages.addAll(imgs)
                         if (cleanText.isNotEmpty()) {
                             if (emittedAny[0]) {
@@ -466,7 +471,9 @@ object ChatEngine {
                         val noSkill = if (skillsEnabled) SkillEngine.extractAndExecuteActionTags(ctx, db, latestChar, noPad) else noPad
                         val (noMusic, musics) = extractMusicTags(noSkill)
                         pendingMusics.addAll(musics)
-                        val (cleanText, imgs) = extractImageTags(noMusic, latestChar)
+                        val (noMdImg, mdImgs) = extractMarkdownImageUrls(noMusic)
+                        pendingMdImages.addAll(mdImgs)
+                        val (cleanText, imgs) = extractImageTags(noMdImg, latestChar)
                         pendingImages.addAll(imgs)
                         if (cleanText.isNotEmpty()) {
                             if (emittedAny[0]) {
@@ -476,6 +483,9 @@ object ChatEngine {
                             emittedAny[0] = true
                             emitBotBubble(ctx, db, latestChar, cleanText, null)
                         }
+                    }
+                    if (pendingMdImages.isNotEmpty()) {
+                        emitRemoteImages(ctx, db, latestChar, pendingMdImages)
                     }
                     if (pendingMusics.isNotEmpty()) {
                         emitMusicCards(ctx, db, latestChar, pendingMusics)
@@ -612,7 +622,7 @@ object ChatEngine {
     private val SEARCH_TAG_REGEX = Regex("\\[SEARCH:([^\\]]+)\\]")
     private val IMAGE_TAG_REGEX = Regex("\\[IMAGE:([\\s\\S]*?)\\]")
     private val MUSIC_TAG_REGEX = Regex("\\[MUSIC:([\\s\\S]*?)\\]")
-    private val MD_IMAGE_REGEX = Regex("!\\[[^\\]]*\\]\\((https?://[^\\s)]+)\\)")
+    val MD_IMAGE_REGEX = Regex("!\\[[^\\]]*\\]\\(<?(https?://[^\\s)\">]+)>?(?:\\s+\"[^\"]*\")?\\)")
 
     /**
      * 判断文本是否包含富 Markdown 结构（代码块、表格、标题、多行列表、引用、图片等），
