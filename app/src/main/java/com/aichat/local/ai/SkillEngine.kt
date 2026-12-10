@@ -89,7 +89,7 @@ object SkillEngine {
                     }
                 }
                 append("  （需要调用上述扩展技能时，单独只输出对应标签即可。）\n")
-                append("  （富媒体渲染支持：若技能返回了图片链接，可直接用 Markdown `![描述](图片URL)` 渲染显示；若技能返回了歌曲音频直链，可输出 `[MUSIC:歌名|歌手|音频URL|封面图URL(可选)]` 渲染为可点击播放的音乐分享卡片。）\n")
+                append("  （富媒体渲染规范：仅当上述技能真实返回了有效链接时，才允许使用 Markdown `![描述](图片URL)` 渲染图片，或输出 `[MUSIC:歌名|歌手|音频URL|封面图URL(可选)]` 分享可播放音乐卡片。严禁凭空编造、猜测或补全任何图片或音频 URL！）\n")
             }
             if (autoLoadedPrompts.isNotEmpty()) {
                 append("\n【已自动激活的技能规范】\n")

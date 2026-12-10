@@ -851,41 +851,67 @@ class ChatActivity : AppCompatActivity() {
         stopVoicePlayback()
         musicBufferingMsgId = msg.id
         adapter.notifyDataSetChanged()
-        try {
-            val mp = MediaPlayer().apply {
-                setAudioAttributes(
-                    android.media.AudioAttributes.Builder()
-                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+
+        asrExec.execute {
+            try {
+                val cacheFile = File(cacheDir, "music_${(url.hashCode() and 0x7FFFFFFF)}.audio")
+                if (!cacheFile.exists() || cacheFile.length() < 1024L) {
+                    val req = okhttp3.Request.Builder()
+                        .url(url)
+                        .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36")
+                        .get()
                         .build()
-                )
-                setDataSource(url)
-                setOnPreparedListener { player ->
-                    if (musicBufferingMsgId == msg.id) {
+                    App.http.newCall(req).execute().use { resp ->
+                        if (!resp.isSuccessful) {
+                            throw RuntimeException("音频链接无效 (HTTP ${resp.code})")
+                        }
+                        val ct = resp.header("Content-Type").orEmpty().lowercase()
+                        if (ct.contains("text/html") || ct.contains("application/json")) {
+                            throw RuntimeException("链接返回的不是有效音频流 ($ct)")
+                        }
+                        val body = resp.body ?: throw RuntimeException("音频响应为空")
+                        cacheFile.outputStream().use { out ->
+                            body.byteStream().copyTo(out)
+                        }
+                        if (cacheFile.length() < 512L) {
+                            cacheFile.delete()
+                            throw RuntimeException("音频文件过小或已失效")
+                        }
+                    }
+                }
+                runOnUiThread {
+                    if (musicBufferingMsgId != msg.id || isFinishing || isDestroyed) return@runOnUiThread
+                    try {
+                        val mp = MediaPlayer().apply {
+                            setAudioAttributes(
+                                android.media.AudioAttributes.Builder()
+                                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                                    .build()
+                            )
+                            setDataSource(cacheFile.absolutePath)
+                            prepare()
+                            start()
+                            setOnCompletionListener { stopVoicePlayback() }
+                        }
+                        mediaPlayer = mp
                         musicBufferingMsgId = -1L
                         playingMsgId = msg.id
-                        player.start()
                         adapter.notifyDataSetChanged()
-                    } else {
-                        try { player.release() } catch (_: Exception) {}
-                    }
-                }
-                setOnCompletionListener {
-                    runOnUiThread { stopVoicePlayback() }
-                }
-                setOnErrorListener { _, what, extra ->
-                    runOnUiThread {
-                        Toast.makeText(this@ChatActivity, "音乐播放失败 ($what/$extra)", Toast.LENGTH_SHORT).show()
+                    } catch (e: Exception) {
+                        cacheFile.delete()
+                        Toast.makeText(this@ChatActivity, "音频解码播放失败：${e.message}", Toast.LENGTH_LONG).show()
                         stopVoicePlayback()
                     }
-                    true
                 }
-                prepareAsync()
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (musicBufferingMsgId == msg.id) {
+                        Toast.makeText(this@ChatActivity, "播放失败：${e.message}", Toast.LENGTH_LONG).show()
+                        stopVoicePlayback()
+                    }
+                }
             }
-            mediaPlayer = mp
-        } catch (e: Exception) {
-            Toast.makeText(this, "无法播放该音乐：${e.message}", Toast.LENGTH_SHORT).show()
-            stopVoicePlayback()
         }
     }
 
