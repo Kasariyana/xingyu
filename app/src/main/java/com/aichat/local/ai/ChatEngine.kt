@@ -122,7 +122,6 @@ object ChatEngine {
                             } else {
                                 val wakeMs = ScheduleEngine.computeWakeUpTimeMs(ctx, ch)
                                 db.enqueuePendingReply(characterId, wakeMs, "刚睡醒，看到了之前发来的消息")
-                                com.aichat.local.worker.WakeupReceiver.scheduleAt(ctx, wakeMs, 2100 + (characterId.hashCode() and 0xFF))
                                 return@execute
                             }
                         }
@@ -132,7 +131,6 @@ object ChatEngine {
                             val delaySec = if (maxS > minS) Random.nextInt(minS, maxS + 1) else minS
                             val triggerAt = System.currentTimeMillis() + delaySec * 1000L
                             db.enqueuePendingReply(characterId, triggerAt, "刚才在${slot.activity}，忙完抽空看到了消息")
-                            com.aichat.local.worker.WakeupReceiver.scheduleAt(ctx, triggerAt, 2200 + (characterId.hashCode() and 0xFF))
                             val appCtx = ctx.applicationContext
                             delayExec.schedule({
                                 val due = AppDatabase.get(appCtx).getDuePendingReplies()
@@ -540,23 +538,25 @@ object ChatEngine {
                     val noSkill = if (skillsEnabled) SkillEngine.extractAndExecuteActionTags(ctx, db, latestChar, noPad) else noPad
                     val (noStyleTag, llmMimoStyle) = TtsRouter.extractMimoStyleTag(noSkill)
                     val (noMusicTag, musicCards) = extractMusicTags(noStyleTag)
-                    val (rawReplyNoImg, imgPrompts) = extractImageTags(noMusicTag.replace(SEARCH_TAG_REGEX, "").trim(), latestChar)
+                    val (noMdImgTag, mdImgUrls) = extractMarkdownImageUrls(noMusicTag)
+                    val (rawReplyNoImg, imgPrompts) = extractImageTags(noMdImgTag.replace(SEARCH_TAG_REGEX, "").trim(), latestChar)
                     val replyWithoutImg = if (isActionBracketsForbidden(latestChar)) {
                         stripActionBrackets(rawReplyNoImg).ifBlank { rawReplyNoImg }
                     } else {
                         rawReplyNoImg
                     }
                     val currentSlot = if (latestChar.scheduleEnabled) ScheduleEngine.getCurrentSlot(ctx, latestChar) else null
+                    val isRichMd = containsRichMarkdown(replyWithoutImg)
                     val isOverLong = noSplitThreshold > 0 && replyWithoutImg.length > noSplitThreshold
-                    val allowTtsByLen = replyWithoutImg.length <= 100
+                    val allowTtsByLen = replyWithoutImg.length <= 100 && !isRichMd
                     val useVoice = allowTtsByLen && !isOverLong && SmartVoicePolicy.shouldReplyAsVoice(latestChar, replyWithoutImg, currentSlot, resolvedTtsForTurn != null)
                     val ttsProvider = if (useVoice) resolvedTtsForTurn else null
                     val effectiveMimoStyle = if (useVoice && TtsRouter.isMiMoProvider(ttsProvider) && TtsRouter.isMimoAutoStyleEnabled(latestChar)) {
                         llmMimoStyle ?: TtsRouter.fallbackMimoStyle(latestChar, currentSlot)
                     } else null
                     if (replyWithoutImg.isNotEmpty()) {
-                        // 先按分段规则分段（超长文本不分段），再对每段顺序进行语音合成与发送
-                        val parts = if (useSplit && !isOverLong) {
+                        // 先按分段规则分段（Markdown 富文本或超长文本不分段），再对每段顺序进行语音合成与发送
+                        val parts = if (useSplit && !isOverLong && !isRichMd) {
                             splitByRule(replyWithoutImg, rule)
                         } else {
                             listOf(replyWithoutImg)
@@ -570,6 +570,9 @@ object ChatEngine {
                             }
                             emitBotBubble(ctx, db, latestChar, part, ttsProvider, effectiveMimoStyle)
                         }
+                    }
+                    if (mdImgUrls.isNotEmpty()) {
+                        emitRemoteImages(ctx, db, latestChar, mdImgUrls)
                     }
                     if (musicCards.isNotEmpty()) {
                         emitMusicCards(ctx, db, latestChar, musicCards)
@@ -609,6 +612,76 @@ object ChatEngine {
     private val SEARCH_TAG_REGEX = Regex("\\[SEARCH:([^\\]]+)\\]")
     private val IMAGE_TAG_REGEX = Regex("\\[IMAGE:([\\s\\S]*?)\\]")
     private val MUSIC_TAG_REGEX = Regex("\\[MUSIC:([\\s\\S]*?)\\]")
+    private val MD_IMAGE_REGEX = Regex("!\\[[^\\]]*\\]\\((https?://[^\\s)]+)\\)")
+
+    /**
+     * 判断文本是否包含富 Markdown 结构（代码块、表格、标题、多行列表、引用、图片等），
+     * 包含时禁止拆分为多条气泡，以免破坏 Markdown 渲染。
+     */
+    fun containsRichMarkdown(text: String): Boolean {
+        if (text.isBlank()) return false
+        if (text.contains("```")) return true
+        if (MD_IMAGE_REGEX.containsMatchIn(text)) return true
+        if (Regex("(?m)^#{1,6}\\s+\\S").containsMatchIn(text)) return true
+        if (Regex("(?m)^\\|.+\\|\\s*$").containsMatchIn(text) && text.contains("---")) return true
+        if (Regex("(?m)^>\\s+\\S").containsMatchIn(text)) return true
+        val listLines = Regex("(?m)^\\s*([-*+]|\\d+\\.)\\s+\\S").findAll(text).count()
+        if (listLines >= 2) return true
+        return false
+    }
+
+    private fun extractMarkdownImageUrls(text: String): Pair<String, List<String>> {
+        val urls = mutableListOf<String>()
+        val cleaned = MD_IMAGE_REGEX.replace(text) { m ->
+            val u = m.groupValues[1].trim()
+            if (u.isNotEmpty()) urls.add(u)
+            ""
+        }.replace(Regex("\\n{3,}"), "\n\n").trim()
+        return cleaned to urls
+    }
+
+    private fun emitRemoteImages(ctx: Context, db: AppDatabase, ch: Character, urls: List<String>) {
+        val isActive = App.activeChatCharacterId == ch.id && App.isForeground()
+        for (url in urls.take(4)) {
+            val savedPath = downloadRemoteImageToLocal(ctx, url) ?: url
+            db.insertMessage(
+                ChatMsg(
+                    characterId = ch.id,
+                    fromBot = true,
+                    kind = MsgKind.IMAGE,
+                    text = "[图片]",
+                    mediaPath = savedPath
+                ),
+                incrementUnread = !isActive
+            )
+            if (!isActive && Prefs.notifyOn() && !ch.muted) {
+                notifyNewMsg(ctx, ch, "[图片]")
+            }
+        }
+    }
+
+    private fun downloadRemoteImageToLocal(ctx: Context, url: String): String? {
+        return try {
+            val req = okhttp3.Request.Builder().url(url).get().build()
+            App.http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                val bytes = resp.body?.bytes() ?: return null
+                if (bytes.size < 64) return null
+                val dir = File(ctx.filesDir, "media/images").apply { mkdirs() }
+                val ext = when {
+                    url.lowercase().contains(".png") -> "png"
+                    url.lowercase().contains(".webp") -> "webp"
+                    url.lowercase().contains(".gif") -> "gif"
+                    else -> "jpg"
+                }
+                val f = File(dir, "md_${System.currentTimeMillis()}_${(100..999).random()}.$ext")
+                f.writeBytes(bytes)
+                f.absolutePath
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     data class MusicCardData(val title: String, val artist: String, val url: String, val cover: String)
 
@@ -773,10 +846,9 @@ object ChatEngine {
     fun splitByRule(text: String, rule: String): List<String> {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return listOf(trimmed)
-        // 若包含代码块，整体不强拆避免截断代码
-        if (trimmed.contains("```")) {
-            val raw = trimmed.split(Regex("\\n{2,}")).map { it.trim() }.filter { it.isNotEmpty() }
-            return raw.ifEmpty { listOf(trimmed) }
+        // 若包含富 Markdown 结构（代码块/表格/标题/列表/图片等），整体不拆分以保证完整渲染
+        if (containsRichMarkdown(trimmed)) {
+            return listOf(trimmed)
         }
 
         val minLen = Prefs.splitMinLen()

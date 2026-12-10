@@ -1155,7 +1155,13 @@ class ChatActivity : AppCompatActivity() {
                             vh.msgImage.visibility = View.VISIBLE
                             val p = m.mediaPath
                             if (!p.isNullOrBlank()) {
-                                val (wPx, hPx) = computeChatImageSizePx(p)
+                                val isRemote = p.startsWith("http://") || p.startsWith("https://")
+                                val (wPx, hPx) = if (isRemote) {
+                                    val d = resources.displayMetrics.density
+                                    (200 * d).toInt() to (200 * d).toInt()
+                                } else {
+                                    computeChatImageSizePx(p)
+                                }
                                 val lp = vh.msgImage.layoutParams
                                 if (lp.width != wPx || lp.height != hPx) {
                                     lp.width = wPx
@@ -1164,7 +1170,7 @@ class ChatActivity : AppCompatActivity() {
                                 }
                                 val radiusPx = (10 * resources.displayMetrics.density).toInt()
                                 Glide.with(vh.msgImage)
-                                    .load(File(p))
+                                    .load(if (isRemote) p else File(p))
                                     .override(wPx, hPx)
                                     .transform(CenterCrop(), RoundedCorners(radiusPx))
                                     .into(vh.msgImage)
@@ -1255,21 +1261,70 @@ class ChatActivity : AppCompatActivity() {
                             }
                         }
                         else -> {
-                            vh.msgText.visibility = View.VISIBLE
-                            val foldThreshold = Prefs.splitNoSplitThreshold().takeIf { it > 0 } ?: 350
-                            if (m.text.length > foldThreshold) {
-                                // 超长文本以普通气泡显示前 100 字预览 + 右下角白色展开小图标，点击气泡弹出全文阅读
-                                val preview = m.text.take(100).trim() + "…"
-                                vh.msgText.text = preview
-                                vh.ivExpandLongText.visibility = View.VISIBLE
-                                val openReader = View.OnClickListener {
-                                    ThemedDialogs.showLongTextReaderDialog(this@ChatActivity, m.text, character, markwon)
+                            val trimmed = m.text.trim()
+                            val singleMdImg = Regex("^!\\[[^\\]]*\\]\\((https?://[^\\s)]+)\\)$").matchEntire(trimmed)
+                            if (singleMdImg != null) {
+                                // 纯 Markdown 图片消息：去掉气泡外框直接渲染圆角图片，点击可全屏查看
+                                val imgUrl = singleMdImg.groupValues[1].trim()
+                                vh.bubble.setBackgroundColor(Color.TRANSPARENT)
+                                vh.bubbleTail.visibility = View.GONE
+                                vh.msgImage.visibility = View.VISIBLE
+                                val d = resources.displayMetrics.density
+                                val sz = (200 * d).toInt()
+                                val lp = vh.msgImage.layoutParams
+                                if (lp.width != sz || lp.height != sz) {
+                                    lp.width = sz; lp.height = sz
+                                    vh.msgImage.layoutParams = lp
                                 }
-                                vh.bubble.setOnClickListener(openReader)
-                                vh.msgText.setOnClickListener(openReader)
-                                vh.ivExpandLongText.setOnClickListener(openReader)
+                                Glide.with(vh.msgImage)
+                                    .load(imgUrl)
+                                    .transform(CenterCrop(), RoundedCorners((10 * d).toInt()))
+                                    .into(vh.msgImage)
+                                vh.msgImage.setOnClickListener {
+                                    startActivity(
+                                        Intent(this@ChatActivity, ImageViewerActivity::class.java)
+                                            .putExtra("path", imgUrl)
+                                            .putExtra("characterId", charId)
+                                            .putExtra("msgId", m.id)
+                                    )
+                                }
                             } else {
-                                markwon.setMarkdown(vh.msgText, m.text)
+                                vh.msgText.visibility = View.VISIBLE
+                                val foldThreshold = Prefs.splitNoSplitThreshold().takeIf { it > 0 } ?: 350
+                                if (m.text.length > foldThreshold) {
+                                    // 超长文本以普通气泡显示前 100 字预览 + 右下角白色展开小图标，点击气泡弹出全文阅读
+                                    val preview = m.text.take(100).trim() + "…"
+                                    vh.msgText.text = preview
+                                    vh.ivExpandLongText.visibility = View.VISIBLE
+                                    val openReader = View.OnClickListener {
+                                        ThemedDialogs.showLongTextReaderDialog(this@ChatActivity, m.text, character, markwon)
+                                    }
+                                    vh.bubble.setOnClickListener(openReader)
+                                    vh.msgText.setOnClickListener(openReader)
+                                    vh.ivExpandLongText.setOnClickListener(openReader)
+                                } else {
+                                    markwon.setMarkdown(vh.msgText, m.text)
+                                    val embeddedImg = Regex("!\\[[^\\]]*\\]\\((https?://[^\\s)]+)\\)").find(m.text)?.groupValues?.get(1)
+                                    if (!embeddedImg.isNullOrBlank()) {
+                                        val openImg = View.OnClickListener {
+                                            startActivity(
+                                                Intent(this@ChatActivity, ImageViewerActivity::class.java)
+                                                    .putExtra("path", embeddedImg)
+                                                    .putExtra("characterId", charId)
+                                                    .putExtra("msgId", m.id)
+                                            )
+                                        }
+                                        vh.bubble.setOnClickListener(openImg)
+                                        vh.msgText.setOnClickListener(openImg)
+                                    } else if (ChatEngine.containsRichMarkdown(m.text)) {
+                                        // 富 Markdown 消息（表格/代码块/标题等）支持点击全屏阅读
+                                        val openReader = View.OnClickListener {
+                                            ThemedDialogs.showLongTextReaderDialog(this@ChatActivity, m.text, character, markwon)
+                                        }
+                                        vh.bubble.setOnClickListener(openReader)
+                                        vh.msgText.setOnClickListener(openReader)
+                                    }
+                                }
                             }
                         }
                     }

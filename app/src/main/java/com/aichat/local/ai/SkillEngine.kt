@@ -163,7 +163,6 @@ object SkillEngine {
                                 triggerAt = triggerAt
                             )
                         )
-                        com.aichat.local.worker.WakeupReceiver.scheduleAt(ctx, triggerAt, 2400 + (saved.id.toInt() and 0xFF))
                         scheduleInProcessReminder(ctx.applicationContext, saved)
                         Log.i(TAG, "已创建定时提醒：${TimeUtil.formatFullTime(triggerAt)} -> $content")
                     }

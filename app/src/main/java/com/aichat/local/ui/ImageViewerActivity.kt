@@ -100,6 +100,13 @@ class ImageViewerActivity : AppCompatActivity() {
     }
 
     private fun bindImage(path: String): Boolean {
+        if (path.startsWith("http://") || path.startsWith("https://")) {
+            currentPath = path
+            tvInfo.text = "网络图片"
+            photo.resetZoom()
+            Glide.with(this).load(path).into(photo)
+            return true
+        }
         val srcFile = File(path)
         if (!srcFile.exists()) return false
         currentPath = path

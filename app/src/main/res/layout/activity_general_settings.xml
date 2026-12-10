@@ -70,18 +70,11 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:layout_marginTop="14dp" android:layout_marginBottom="6dp" android:text="后台保活与消息推送" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:layout_marginTop="14dp" android:layout_marginBottom="6dp" android:text="后台运行与省电" android:textColor="@color/wx_text_secondary" android:textSize="12sp" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_panel_item" android:orientation="vertical">
-                <LinearLayout android:id="@+id/rowKeepAlive" android:layout_width="match_parent" android:layout_height="54dp" android:gravity="center_vertical" android:paddingHorizontal="16dp">
-                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="后台常驻保活服务" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
-                    <androidx.appcompat.widget.SwitchCompat android:id="@+id/swKeepAlive" android:layout_width="wrap_content" android:layout_height="wrap_content" />
-                </LinearLayout>
-
-                <View android:layout_width="match_parent" android:layout_height="0.5dp" android:layout_marginHorizontal="16dp" android:background="@color/wx_divider" />
-
                 <LinearLayout android:id="@+id/rowBatteryWhitelist" android:layout_width="match_parent" android:layout_height="54dp" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:paddingHorizontal="16dp">
-                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="忽略电池优化（防杀后台）" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
-                    <TextView android:id="@+id/tvBatteryStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="未开启" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="后台省电与自启动设置" android:textColor="@color/wx_text_primary" android:textSize="15sp" />
+                    <TextView android:id="@+id/tvBatteryStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="前往系统设置" android:textColor="@color/wx_text_secondary" android:textSize="13sp" />
                     <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_marginStart="4dp" android:src="@drawable/ic_chevron" />
                 </LinearLayout>
             </LinearLayout>

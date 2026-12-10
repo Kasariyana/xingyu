@@ -54,10 +54,7 @@ class App : Application() {
                 currentActivityRef = WeakReference(a)
                 ThemeManager.applyToActivity(a)
                 a.window?.decorView?.post { ThemeManager.applyToActivity(a) }
-                if (wasBg) {
-                    com.aichat.local.worker.KeepAliveService.syncState(applicationContext)
-                    ProactiveEngine.tickAsync(applicationContext)
-                }
+                if (wasBg) ProactiveEngine.tickAsync(applicationContext)
                 if (pendingNotifPermRequest && a !is OnboardingActivity) {
                     pendingNotifPermRequest = false
                     requestNotificationPermissionOnActivity(a)
