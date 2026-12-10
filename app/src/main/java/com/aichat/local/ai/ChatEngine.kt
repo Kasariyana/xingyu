@@ -122,6 +122,7 @@ object ChatEngine {
                             } else {
                                 val wakeMs = ScheduleEngine.computeWakeUpTimeMs(ctx, ch)
                                 db.enqueuePendingReply(characterId, wakeMs, "刚睡醒，看到了之前发来的消息")
+                                com.aichat.local.worker.WakeupReceiver.scheduleAt(ctx, wakeMs, 2100 + (characterId.hashCode() and 0xFF))
                                 return@execute
                             }
                         }
@@ -131,6 +132,7 @@ object ChatEngine {
                             val delaySec = if (maxS > minS) Random.nextInt(minS, maxS + 1) else minS
                             val triggerAt = System.currentTimeMillis() + delaySec * 1000L
                             db.enqueuePendingReply(characterId, triggerAt, "刚才在${slot.activity}，忙完抽空看到了消息")
+                            com.aichat.local.worker.WakeupReceiver.scheduleAt(ctx, triggerAt, 2200 + (characterId.hashCode() and 0xFF))
                             val appCtx = ctx.applicationContext
                             delayExec.schedule({
                                 val due = AppDatabase.get(appCtx).getDuePendingReplies()

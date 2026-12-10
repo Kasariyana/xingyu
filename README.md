@@ -43,7 +43,7 @@
 ### 4. 工具调用、富媒体与可观测性
 - **工具与扩展技能（Skills）**：内置定时提醒、待办、实时天气、网页正文抓取，支持自定义 Prompt 技能与外部 HTTP Webhook 技能，可按角色独立开关；联网搜索支持 Tavily（多 Key 轮询与容错切换）与 SearXNG（支持 API Key 鉴权）。
 - **聊天富媒体渲染**：支持多规则叠加分段发送、长文折叠阅读、Markdown 图文渲染、音乐卡片分享与内置流式播放、AI 主动生图以及图片裁剪编辑。
-- **后台调度与通知**：基于 WorkManager 执行周期性状态巡检，支持系统通知渠道对接与自定义提示音/振动配置。
+- **后台保活与通知**：支持前台常驻保活服务、AlarmManager 精准定时唤醒、系统通知渠道与自定义提示音/振动配置。
 - **用量统计与运行日志**：提供按时间周期（24h / 7d / 30d / 总计）、模型与会话维度的 Token/调用统计，以及可调级别、7 日滚动清理的脱敏运行日志。
 
 ---
@@ -68,7 +68,7 @@ flowchart LR
     ENG --> DATA["持久化与调度层"]
     subgraph DATA["Storage & Scheduling"]
         DB["SQLite (WAL) & SharedPrefs<br/>消息 · 记忆 · 日程 · 用量"]
-        BG["WorkManager · 系统通知渠道"]
+        BG["KeepAliveService · AlarmManager · WorkManager"]
     end
 ```
 
@@ -83,7 +83,7 @@ flowchart LR
 | **网络通信** | OkHttp 4.12 | OpenAI 兼容接口、SSE 流式传输、TTS/ASR/生图与搜索请求 |
 | **端侧推理** | ONNX Runtime Android 1.19 · Vosk Android 0.3 | 端侧中文文本向量化、精排重排序与离线语音识别 |
 | **数据存储** | Android SQLite (WAL) · SharedPreferences | 会话记录、向量索引 BLOB、日程、动态、技能与用量持久化 |
-| **后台调度与通知** | WorkManager 2.9 · Android NotificationChannel | 周期性状态巡检与系统级自定义提示音/振动通知 |
+| **后台调度与推送** | Foreground Service · AlarmManager · WorkManager 2.9 | 后台常驻保活、精准定时唤醒、周期性状态巡检与系统通知 |
 | **富媒体渲染** | Glide 4.16 · Markwon 4.6 (`core` / `linkify` / `tables` / `image-glide`) | 图片加载与缓存、Markdown 图文渲染、自定义 Canvas 图表 |
 | **构建与优化** | Gradle 8.9 (KTS) · AGP 8 · R8 / ProGuard · `arm64-v8a` ABI 过滤 | 代码混淆压缩与包体优化 |
 

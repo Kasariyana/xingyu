@@ -154,16 +154,35 @@ class GeneralSettingsActivity : AppCompatActivity() {
             }
         }
 
+        val swKeepAlive = findViewById<SwitchCompat>(R.id.swKeepAlive)
+        swKeepAlive.isChecked = Prefs.keepAliveEnabled()
+        swKeepAlive.setOnCheckedChangeListener { _, checked ->
+            Prefs.setKeepAliveEnabled(checked)
+            com.aichat.local.worker.KeepAliveService.syncState(this)
+            Toast.makeText(this, if (checked) "已开启后台常驻保活服务" else "已关闭后台常驻保活服务", Toast.LENGTH_SHORT).show()
+        }
+        findViewById<View>(R.id.rowKeepAlive).setOnClickListener { swKeepAlive.toggle() }
+
         findViewById<View>(R.id.rowBatteryWhitelist).setOnClickListener {
-            try {
-                startActivity(
-                    android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                        data = android.net.Uri.parse("package:$packageName")
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                val pm = getSystemService(android.os.PowerManager::class.java)
+                if (pm.isIgnoringBatteryOptimizations(packageName)) {
+                    Toast.makeText(this, "已加入系统电池优化白名单", Toast.LENGTH_SHORT).show()
+                } else {
+                    try {
+                        startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                data = android.net.Uri.parse("package:$packageName")
+                            }
+                        )
+                    } catch (_: Exception) {
+                        try {
+                            startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                        } catch (_: Exception) {
+                            Toast.makeText(this, "请手动前往系统电池设置将星语设为「无限制」", Toast.LENGTH_LONG).show()
+                        }
                     }
-                )
-                Toast.makeText(this, "可在「耗电管理 / 电池」中设为无限制以保持后台接收", Toast.LENGTH_LONG).show()
-            } catch (_: Exception) {
-                Toast.makeText(this, "请前往系统设置 → 应用管理 → 星语 → 电池设为无限制", Toast.LENGTH_LONG).show()
+                }
             }
         }
         refreshBatteryStatus()
@@ -194,8 +213,14 @@ class GeneralSettingsActivity : AppCompatActivity() {
 
     private fun refreshBatteryStatus() {
         val tv = findViewById<TextView>(R.id.tvBatteryStatus) ?: return
-        tv.text = "前往应用详情设置"
-        tv.setTextColor(resources.getColor(R.color.wx_text_secondary, theme))
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            val pm = getSystemService(android.os.PowerManager::class.java)
+            val ignored = try { pm.isIgnoringBatteryOptimizations(packageName) } catch (_: Exception) { false }
+            tv.text = if (ignored) "已开启（推荐）" else "未开启 · 点击授权"
+            tv.setTextColor(if (ignored) ThemeManager.accent() else resources.getColor(R.color.wx_text_secondary, theme))
+        } else {
+            tv.text = "无需设置"
+        }
     }
 
     private fun refreshAccentPreview() {
