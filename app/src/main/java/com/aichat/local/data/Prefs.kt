@@ -67,6 +67,17 @@ object Prefs {
     fun notifyVibrateOn(): Boolean = sp.getBoolean("notify_vibrate_on", true)
     fun setNotifyVibrateOn(v: Boolean) = sp.edit().putBoolean("notify_vibrate_on", v).apply()
 
+    /** 自定义系统通知提示音 URI（空字符串表示跟随系统默认通知音） */
+    fun notifyRingtoneUri(): String = sp.getString("notify_ringtone_uri", "") ?: ""
+    fun setNotifyRingtoneUri(v: String) = sp.edit().putString("notify_ringtone_uri", v.trim()).apply()
+
+    fun notifyRingtoneName(): String = sp.getString("notify_ringtone_name", "跟随系统默认") ?: "跟随系统默认"
+    fun setNotifyRingtoneName(v: String) = sp.edit().putString("notify_ringtone_name", v.trim().ifEmpty { "跟随系统默认" }).apply()
+
+    /** 后台常驻保活前台服务开关（防止切后台后延迟回复/主动消息/定时提醒失效） */
+    fun keepAliveEnabled(): Boolean = sp.getBoolean("keep_alive_enabled", true)
+    fun setKeepAliveEnabled(v: Boolean) = sp.edit().putBoolean("keep_alive_enabled", v).apply()
+
     fun themeMode(): Int = sp.getInt("theme_mode", 0)
     fun setThemeMode(v: Int) {
         sp.edit().putInt("theme_mode", v).apply()

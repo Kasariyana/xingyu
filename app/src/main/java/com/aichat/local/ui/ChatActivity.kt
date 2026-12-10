@@ -65,6 +65,7 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import io.noties.markwon.Markwon
+import io.noties.markwon.image.glide.GlideImagesPlugin
 import io.noties.markwon.linkify.LinkifyPlugin
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -121,6 +122,7 @@ class ChatActivity : AppCompatActivity() {
 
     private var mediaPlayer: MediaPlayer? = null
     private var playingMsgId: Long = -1L
+    private var musicBufferingMsgId: Long = -1L
     private val expandedVoiceIds = mutableSetOf<Long>()
 
     private var cameraTempFile: File? = null
@@ -189,7 +191,10 @@ class ChatActivity : AppCompatActivity() {
         charId = intent.getStringExtra("characterId") ?: run { finish(); return }
         character = db.getCharacter(charId) ?: run { finish(); return }
 
-        markwon = Markwon.builder(this).usePlugin(LinkifyPlugin.create()).build()
+        markwon = Markwon.builder(this)
+            .usePlugin(LinkifyPlugin.create())
+            .usePlugin(GlideImagesPlugin.create(this))
+            .build()
 
         tvTitle = findViewById(R.id.tvTitle)
         recycler = findViewById(R.id.recycler)
@@ -827,9 +832,62 @@ class ChatActivity : AppCompatActivity() {
         try { mediaPlayer?.stop() } catch (_: Exception) {}
         try { mediaPlayer?.release() } catch (_: Exception) {}
         mediaPlayer = null
-        if (playingMsgId != -1L) {
-            playingMsgId = -1L
-            adapter.notifyDataSetChanged()
+        val changed = playingMsgId != -1L || musicBufferingMsgId != -1L
+        playingMsgId = -1L
+        musicBufferingMsgId = -1L
+        if (changed) adapter.notifyDataSetChanged()
+    }
+
+    private fun toggleMusicPlay(msg: ChatMsg) {
+        val url = msg.mediaPath?.trim().orEmpty().ifBlank {
+            try { JSONObject(msg.text).optString("url").trim() } catch (_: Exception) { "" }
+        }
+        if (url.isBlank()) {
+            Toast.makeText(this, "音乐链接为空", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (playingMsgId == msg.id || musicBufferingMsgId == msg.id) {
+            stopVoicePlayback()
+            return
+        }
+        stopVoicePlayback()
+        musicBufferingMsgId = msg.id
+        adapter.notifyDataSetChanged()
+        try {
+            val mp = MediaPlayer().apply {
+                setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                setDataSource(url)
+                setOnPreparedListener { player ->
+                    if (musicBufferingMsgId == msg.id) {
+                        musicBufferingMsgId = -1L
+                        playingMsgId = msg.id
+                        player.start()
+                        adapter.notifyDataSetChanged()
+                    } else {
+                        try { player.release() } catch (_: Exception) {}
+                    }
+                }
+                setOnCompletionListener {
+                    runOnUiThread { stopVoicePlayback() }
+                }
+                setOnErrorListener { _, what, extra ->
+                    runOnUiThread {
+                        Toast.makeText(this@ChatActivity, "音乐播放失败 ($what/$extra)", Toast.LENGTH_SHORT).show()
+                        stopVoicePlayback()
+                    }
+                    true
+                }
+                prepareAsync()
+            }
+            mediaPlayer = mp
+        } catch (e: Exception) {
+            Toast.makeText(this, "无法播放该音乐：${e.message}", Toast.LENGTH_SHORT).show()
+            stopVoicePlayback()
         }
     }
 
@@ -1069,6 +1127,7 @@ class ChatActivity : AppCompatActivity() {
                     vh.ivExpandLongText.setOnClickListener(null)
                     vh.msgImage.visibility = View.GONE
                     vh.fileCard.visibility = View.GONE
+                    vh.musicCard.visibility = View.GONE
                     vh.voiceTranscript.visibility = View.GONE
                     vh.voiceTranscript.setTextColor(ContextCompat.getColor(this@ChatActivity, R.color.wx_text_secondary))
                     vh.voiceTranscript.setOnClickListener(null)
@@ -1085,6 +1144,7 @@ class ChatActivity : AppCompatActivity() {
                     vh.msgText.setOnLongClickListener(longClick)
                     vh.msgImage.setOnLongClickListener(longClick)
                     vh.fileCard.setOnLongClickListener(longClick)
+                    vh.musicCard.setOnLongClickListener(longClick)
                     vh.bubble.setOnClickListener(null)
                     vh.msgText.setOnClickListener(null)
 
@@ -1144,6 +1204,43 @@ class ChatActivity : AppCompatActivity() {
                             vh.fileName.text = m.text
                             vh.fileSize.text = TimeUtil.formatSize(m.fileSize)
                         }
+                        MsgKind.MUSIC -> {
+                            vh.bubble.setBackgroundResource(R.drawable.bg_bubble_other)
+                            vh.musicCard.visibility = View.VISIBLE
+                            val meta = try { JSONObject(m.text) } catch (_: Exception) { JSONObject() }
+                            val title = meta.optString("title", "未命名歌曲")
+                            val artist = meta.optString("artist", "未知歌手")
+                            val cover = meta.optString("cover", "").trim()
+                            vh.musicTitle.text = title
+                            vh.musicArtist.text = artist
+                            val isPlaying = playingMsgId == m.id
+                            val isBuffering = musicBufferingMsgId == m.id
+                            vh.musicStatus.text = when {
+                                isBuffering -> "正在缓冲..."
+                                isPlaying -> "正在播放 · 点击暂停"
+                                else -> "点击播放"
+                            }
+                            vh.musicStatus.setTextColor(
+                                if (isPlaying || isBuffering) ThemeManager.accent()
+                                else ContextCompat.getColor(this@ChatActivity, R.color.wx_text_hint)
+                            )
+                            vh.musicPlayIcon.setImageResource(if (isPlaying) R.drawable.ic_music_pause else R.drawable.ic_music_play)
+                            val radiusPx = (8 * resources.displayMetrics.density).toInt()
+                            if (cover.isNotEmpty()) {
+                                Glide.with(vh.musicCover)
+                                    .load(cover)
+                                    .placeholder(R.drawable.ic_music_note)
+                                    .error(R.drawable.ic_music_note)
+                                    .transform(CenterCrop(), RoundedCorners(radiusPx))
+                                    .into(vh.musicCover)
+                            } else {
+                                vh.musicCover.setImageResource(R.drawable.ic_music_note)
+                                vh.musicCover.setBackgroundResource(R.drawable.bg_quote_box)
+                            }
+                            val playClick = View.OnClickListener { toggleMusicPlay(m) }
+                            vh.bubble.setOnClickListener(playClick)
+                            vh.musicCard.setOnClickListener(playClick)
+                        }
                         MsgKind.CALL -> {
                             vh.msgText.visibility = View.VISIBLE
                             vh.msgText.text = m.text.ifBlank { "语音通话" }
@@ -1202,6 +1299,12 @@ class ChatActivity : AppCompatActivity() {
         val fileCard: View = v.findViewById(R.id.fileCard)
         val fileName: TextView = v.findViewById(R.id.fileName)
         val fileSize: TextView = v.findViewById(R.id.fileSize)
+        val musicCard: View = v.findViewById(R.id.musicCard)
+        val musicTitle: TextView = v.findViewById(R.id.musicTitle)
+        val musicArtist: TextView = v.findViewById(R.id.musicArtist)
+        val musicStatus: TextView = v.findViewById(R.id.musicStatus)
+        val musicCover: ImageView = v.findViewById(R.id.musicCover)
+        val musicPlayIcon: ImageView = v.findViewById(R.id.musicPlayIcon)
         val voiceTranscript: TextView = v.findViewById(R.id.voiceTranscript)
         val quoteChip: TextView = v.findViewById(R.id.quoteChip)
     }

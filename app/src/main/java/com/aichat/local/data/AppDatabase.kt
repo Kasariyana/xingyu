@@ -929,6 +929,10 @@ class AppDatabase private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "loc
             MsgKind.VOICE -> "[语音]"
             MsgKind.FILE -> "[文件] ${msg.text}"
             MsgKind.CALL -> "[语音通话]"
+            MsgKind.MUSIC -> {
+                val t = try { org.json.JSONObject(msg.text).optString("title", "音乐") } catch (_: Exception) { "音乐" }
+                "[音乐] $t"
+            }
             else -> msg.text.replace('\n', ' ')
         }
         if (incrementUnread) {
@@ -1073,6 +1077,10 @@ class AppDatabase private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "loc
                     MsgKind.VOICE -> "[语音]"
                     MsgKind.FILE -> "[文件] ${m.text}"
                     MsgKind.CALL -> "[语音通话]"
+                    MsgKind.MUSIC -> {
+                        val t = try { org.json.JSONObject(m.text).optString("title", "音乐") } catch (_: Exception) { "音乐" }
+                        "[音乐] $t"
+                    }
                     else -> m.text.replace('\n', ' ')
                 })
                 cv.put("last_msg_time", m.timestamp)

@@ -28,6 +28,30 @@ class GeneralSettingsActivity : AppCompatActivity() {
     private val themeNames = arrayOf("跟随系统", "浅色模式", "深色模式")
     private var exportIncludeChars = true
 
+    private val ringtoneLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == android.app.Activity.RESULT_OK) {
+            @Suppress("DEPRECATION")
+            val pickedUri: android.net.Uri? = res.data?.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            if (pickedUri == null) {
+                Prefs.setNotifyRingtoneUri("")
+                Prefs.setNotifyRingtoneName("静音")
+                Prefs.setNotifySoundOn(false)
+                findViewById<SwitchCompat>(R.id.swNotifySound).isChecked = false
+            } else {
+                Prefs.setNotifyRingtoneUri(pickedUri.toString())
+                val title = try {
+                    android.media.RingtoneManager.getRingtone(this, pickedUri)?.getTitle(this).orEmpty()
+                } catch (_: Exception) { "" }
+                Prefs.setNotifyRingtoneName(title.ifBlank { "自定义提示音" })
+                Prefs.setNotifySoundOn(true)
+                findViewById<SwitchCompat>(R.id.swNotifySound).isChecked = true
+            }
+            com.aichat.local.App.ensureNotificationChannel(this, Prefs.notifySoundOn(), Prefs.notifyVibrateOn(), Prefs.notifyRingtoneUri())
+            findViewById<TextView>(R.id.tvNotifyRingtone).text = Prefs.notifyRingtoneName()
+            Toast.makeText(this, "已更新通知提示音：${Prefs.notifyRingtoneName()}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@registerForActivityResult
         try {
@@ -80,13 +104,88 @@ class GeneralSettingsActivity : AppCompatActivity() {
 
         val swNotifySound = findViewById<SwitchCompat>(R.id.swNotifySound)
         swNotifySound.isChecked = Prefs.notifySoundOn()
-        swNotifySound.setOnCheckedChangeListener { _, checked -> Prefs.setNotifySoundOn(checked) }
+        swNotifySound.setOnCheckedChangeListener { _, checked ->
+            Prefs.setNotifySoundOn(checked)
+            com.aichat.local.App.ensureNotificationChannel(this, checked, Prefs.notifyVibrateOn(), Prefs.notifyRingtoneUri())
+        }
         findViewById<View>(R.id.rowNotifySound).setOnClickListener { swNotifySound.toggle() }
 
         val swNotifyVibrate = findViewById<SwitchCompat>(R.id.swNotifyVibrate)
         swNotifyVibrate.isChecked = Prefs.notifyVibrateOn()
-        swNotifyVibrate.setOnCheckedChangeListener { _, checked -> Prefs.setNotifyVibrateOn(checked) }
+        swNotifyVibrate.setOnCheckedChangeListener { _, checked ->
+            Prefs.setNotifyVibrateOn(checked)
+            com.aichat.local.App.ensureNotificationChannel(this, Prefs.notifySoundOn(), checked, Prefs.notifyRingtoneUri())
+        }
         findViewById<View>(R.id.rowNotifyVibrate).setOnClickListener { swNotifyVibrate.toggle() }
+
+        findViewById<TextView>(R.id.tvNotifyRingtone).text = Prefs.notifyRingtoneName()
+        findViewById<View>(R.id.rowNotifyRingtone).setOnClickListener {
+            val curStr = Prefs.notifyRingtoneUri()
+            val curUri = if (curStr.isNotBlank()) android.net.Uri.parse(curStr)
+            else android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+            val intent = android.content.Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, android.media.RingtoneManager.TYPE_NOTIFICATION)
+                putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TITLE, "选择新消息提示音")
+                putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+                putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, curUri)
+            }
+            try {
+                ringtoneLauncher.launch(intent)
+            } catch (_: Exception) {
+                Toast.makeText(this, "当前设备不支持系统铃声选择器", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        findViewById<View>(R.id.rowSystemNotifChannel).setOnClickListener {
+            val chId = com.aichat.local.App.ensureNotificationChannel(this, Prefs.notifySoundOn(), Prefs.notifyVibrateOn(), Prefs.notifyRingtoneUri())
+            val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                android.content.Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                    putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                    putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, chId)
+                }
+            } else {
+                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = android.net.Uri.parse("package:$packageName")
+                }
+            }
+            try { startActivity(intent) } catch (_: Exception) {
+                Toast.makeText(this, "请前往系统设置 → 应用管理 → 星语 → 通知管理", Toast.LENGTH_LONG).show()
+            }
+        }
+
+        val swKeepAlive = findViewById<SwitchCompat>(R.id.swKeepAlive)
+        swKeepAlive.isChecked = Prefs.keepAliveEnabled()
+        swKeepAlive.setOnCheckedChangeListener { _, checked ->
+            Prefs.setKeepAliveEnabled(checked)
+            com.aichat.local.worker.KeepAliveService.syncState(this)
+            Toast.makeText(this, if (checked) "已开启后台常驻保活服务" else "已关闭后台常驻保活服务", Toast.LENGTH_SHORT).show()
+        }
+        findViewById<View>(R.id.rowKeepAlive).setOnClickListener { swKeepAlive.toggle() }
+
+        findViewById<View>(R.id.rowBatteryWhitelist).setOnClickListener {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                val pm = getSystemService(android.os.PowerManager::class.java)
+                if (pm.isIgnoringBatteryOptimizations(packageName)) {
+                    Toast.makeText(this, "已加入系统电池优化白名单", Toast.LENGTH_SHORT).show()
+                } else {
+                    try {
+                        startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                data = android.net.Uri.parse("package:$packageName")
+                            }
+                        )
+                    } catch (_: Exception) {
+                        try {
+                            startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                        } catch (_: Exception) {
+                            Toast.makeText(this, "请手动前往系统电池设置将星语设为「无限制」", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+        }
+        refreshBatteryStatus()
 
         refreshAccentPreview()
         findViewById<View>(R.id.rowAccentColor).setOnClickListener { showAccentPicker() }
@@ -104,6 +203,23 @@ class GeneralSettingsActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.rowImportConfig).setOnClickListener {
             importLauncher.launch(arrayOf("application/json", "*/*"))
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshBatteryStatus()
+    }
+
+    private fun refreshBatteryStatus() {
+        val tv = findViewById<TextView>(R.id.tvBatteryStatus) ?: return
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            val pm = getSystemService(android.os.PowerManager::class.java)
+            val ignored = try { pm.isIgnoringBatteryOptimizations(packageName) } catch (_: Exception) { false }
+            tv.text = if (ignored) "已开启（推荐）" else "未开启 · 点击授权"
+            tv.setTextColor(if (ignored) ThemeManager.accent() else resources.getColor(R.color.wx_text_secondary, theme))
+        } else {
+            tv.text = "无需设置"
         }
     }
 

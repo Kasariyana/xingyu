@@ -89,6 +89,7 @@ object SkillEngine {
                     }
                 }
                 append("  （需要调用上述扩展技能时，单独只输出对应标签即可。）\n")
+                append("  （富媒体渲染支持：若技能返回了图片链接，可直接用 Markdown `![描述](图片URL)` 渲染显示；若技能返回了歌曲音频直链，可输出 `[MUSIC:歌名|歌手|音频URL|封面图URL(可选)]` 渲染为可点击播放的音乐分享卡片。）\n")
             }
             if (autoLoadedPrompts.isNotEmpty()) {
                 append("\n【已自动激活的技能规范】\n")
@@ -162,6 +163,7 @@ object SkillEngine {
                                 triggerAt = triggerAt
                             )
                         )
+                        com.aichat.local.worker.WakeupReceiver.scheduleAt(ctx, triggerAt, 2400 + (saved.id.toInt() and 0xFF))
                         scheduleInProcessReminder(ctx.applicationContext, saved)
                         Log.i(TAG, "已创建定时提醒：${TimeUtil.formatFullTime(triggerAt)} -> $content")
                     }

@@ -12,6 +12,7 @@ import com.aichat.local.model.ProviderKind
 import com.aichat.local.model.ScheduleAvailability
 import com.aichat.local.util.TimeUtil
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.random.Random
 
@@ -24,6 +25,7 @@ import kotlin.random.Random
 object MomentsEngine {
     private const val TAG = "MomentsEngine"
     private val exec = Executors.newCachedThreadPool()
+    private val generatingChars = ConcurrentHashMap.newKeySet<String>()
 
     fun tickCharacters(ctx: Context) {
         val now = System.currentTimeMillis()
@@ -47,8 +49,31 @@ object MomentsEngine {
     }
 
     fun generateCharacterMomentBlocking(ctx: Context, ch: Character, force: Boolean): Result<MomentPost> {
+        if (!generatingChars.add(ch.id)) {
+            return Result.failure(IllegalStateException("该角色正在生成星圈动态，请稍候"))
+        }
+        try {
+            return generateCharacterMomentInner(ctx, ch, force)
+        } finally {
+            generatingChars.remove(ch.id)
+        }
+    }
+
+    private fun generateCharacterMomentInner(ctx: Context, ch: Character, force: Boolean): Result<MomentPost> {
         val db = AppDatabase.get(ctx)
         val fresh = db.getCharacter(ch.id) ?: return Result.failure(IllegalStateException("角色不存在"))
+        if (!force) {
+            val now = System.currentTimeMillis()
+            val today = ScheduleEngine.todayStr(now)
+            val sentToday = if (fresh.momentsSentDate == today) fresh.momentsSentToday else 0
+            if (sentToday >= fresh.momentsDailyLimit.coerceAtLeast(1)) {
+                return Result.failure(IllegalStateException("今日发圈已达上限"))
+            }
+            val cooldownMs = fresh.momentsCooldownMin.coerceAtLeast(30) * 60_000L
+            if (fresh.lastMomentAt > 0L && (now - fresh.lastMomentAt) < cooldownMs) {
+                return Result.failure(IllegalStateException("距离上次发圈未满冷却间隔"))
+            }
+        }
         val llm = ScheduleEngine.resolveLifeLlm(db, fresh)
             ?: return Result.failure(IllegalStateException("请先配置至少一个 LLM 供应商"))
 

@@ -122,6 +122,7 @@ object ChatEngine {
                             } else {
                                 val wakeMs = ScheduleEngine.computeWakeUpTimeMs(ctx, ch)
                                 db.enqueuePendingReply(characterId, wakeMs, "刚睡醒，看到了之前发来的消息")
+                                com.aichat.local.worker.WakeupReceiver.scheduleAt(ctx, wakeMs, 2100 + (characterId.hashCode() and 0xFF))
                                 return@execute
                             }
                         }
@@ -131,6 +132,7 @@ object ChatEngine {
                             val delaySec = if (maxS > minS) Random.nextInt(minS, maxS + 1) else minS
                             val triggerAt = System.currentTimeMillis() + delaySec * 1000L
                             db.enqueuePendingReply(characterId, triggerAt, "刚才在${slot.activity}，忙完抽空看到了消息")
+                            com.aichat.local.worker.WakeupReceiver.scheduleAt(ctx, triggerAt, 2200 + (characterId.hashCode() and 0xFF))
                             val appCtx = ctx.applicationContext
                             delayExec.schedule({
                                 val due = AppDatabase.get(appCtx).getDuePendingReplies()
@@ -438,13 +440,16 @@ object ChatEngine {
                 val buf = StringBuilder()
                 val emittedAny = booleanArrayOf(false)
                 val pendingImages = mutableListOf<String>()
+                val pendingMusics = mutableListOf<MusicCardData>()
                 val res = LlmClient.chatStream(llm, llmMessages) { delta ->
                     buf.append(delta)
                     val ready = extractReadySegments(buf, rule)
                     for (seg in ready) {
                         val noPad = PadEngine.extractAndApply(db, latestChar, seg)
                         val noSkill = if (skillsEnabled) SkillEngine.extractAndExecuteActionTags(ctx, db, latestChar, noPad) else noPad
-                        val (cleanText, imgs) = extractImageTags(noSkill, latestChar)
+                        val (noMusic, musics) = extractMusicTags(noSkill)
+                        pendingMusics.addAll(musics)
+                        val (cleanText, imgs) = extractImageTags(noMusic, latestChar)
                         pendingImages.addAll(imgs)
                         if (cleanText.isNotEmpty()) {
                             if (emittedAny[0]) {
@@ -461,7 +466,9 @@ object ChatEngine {
                     if (tail.isNotEmpty()) {
                         val noPad = PadEngine.extractAndApply(db, latestChar, tail)
                         val noSkill = if (skillsEnabled) SkillEngine.extractAndExecuteActionTags(ctx, db, latestChar, noPad) else noPad
-                        val (cleanText, imgs) = extractImageTags(noSkill, latestChar)
+                        val (noMusic, musics) = extractMusicTags(noSkill)
+                        pendingMusics.addAll(musics)
+                        val (cleanText, imgs) = extractImageTags(noMusic, latestChar)
                         pendingImages.addAll(imgs)
                         if (cleanText.isNotEmpty()) {
                             if (emittedAny[0]) {
@@ -471,6 +478,9 @@ object ChatEngine {
                             emittedAny[0] = true
                             emitBotBubble(ctx, db, latestChar, cleanText, null)
                         }
+                    }
+                    if (pendingMusics.isNotEmpty()) {
+                        emitMusicCards(ctx, db, latestChar, pendingMusics)
                     }
                     if (imgProvider != null && pendingImages.isNotEmpty()) {
                         emitGeneratedImages(ctx, db, latestChar, imgProvider, pendingImages)
@@ -529,7 +539,8 @@ object ChatEngine {
                     val noPad = PadEngine.extractAndApply(db, latestChar, rawReply)
                     val noSkill = if (skillsEnabled) SkillEngine.extractAndExecuteActionTags(ctx, db, latestChar, noPad) else noPad
                     val (noStyleTag, llmMimoStyle) = TtsRouter.extractMimoStyleTag(noSkill)
-                    val (rawReplyNoImg, imgPrompts) = extractImageTags(noStyleTag.replace(SEARCH_TAG_REGEX, "").trim(), latestChar)
+                    val (noMusicTag, musicCards) = extractMusicTags(noStyleTag)
+                    val (rawReplyNoImg, imgPrompts) = extractImageTags(noMusicTag.replace(SEARCH_TAG_REGEX, "").trim(), latestChar)
                     val replyWithoutImg = if (isActionBracketsForbidden(latestChar)) {
                         stripActionBrackets(rawReplyNoImg).ifBlank { rawReplyNoImg }
                     } else {
@@ -559,6 +570,9 @@ object ChatEngine {
                             }
                             emitBotBubble(ctx, db, latestChar, part, ttsProvider, effectiveMimoStyle)
                         }
+                    }
+                    if (musicCards.isNotEmpty()) {
+                        emitMusicCards(ctx, db, latestChar, musicCards)
                     }
                     if (imgProvider != null && imgPrompts.isNotEmpty()) {
                         emitGeneratedImages(ctx, db, latestChar, imgProvider, imgPrompts)
@@ -594,6 +608,62 @@ object ChatEngine {
 
     private val SEARCH_TAG_REGEX = Regex("\\[SEARCH:([^\\]]+)\\]")
     private val IMAGE_TAG_REGEX = Regex("\\[IMAGE:([\\s\\S]*?)\\]")
+    private val MUSIC_TAG_REGEX = Regex("\\[MUSIC:([\\s\\S]*?)\\]")
+
+    data class MusicCardData(val title: String, val artist: String, val url: String, val cover: String)
+
+    private fun extractMusicTags(text: String): Pair<String, List<MusicCardData>> {
+        val list = mutableListOf<MusicCardData>()
+        val cleaned = MUSIC_TAG_REGEX.replace(text) { m ->
+            val raw = m.groupValues[1].trim()
+            if (raw.startsWith("{")) {
+                try {
+                    val o = org.json.JSONObject(raw)
+                    val title = o.optString("title").ifBlank { o.optString("name", "未命名歌曲") }.trim()
+                    val artist = o.optString("artist").ifBlank { o.optString("singer", "未知歌手") }.trim()
+                    val url = o.optString("url").ifBlank { o.optString("audio_url") }.trim()
+                    val cover = o.optString("cover").ifBlank { o.optString("pic") }.trim()
+                    if (url.isNotEmpty()) list.add(MusicCardData(title, artist, url, cover))
+                } catch (_: Exception) {}
+            } else {
+                val parts = raw.split("|").map { it.trim() }
+                if (parts.size >= 3) {
+                    val title = parts[0].ifBlank { "未命名歌曲" }
+                    val artist = parts[1].ifBlank { "未知歌手" }
+                    val url = parts[2]
+                    val cover = parts.getOrNull(3).orEmpty()
+                    if (url.isNotEmpty()) list.add(MusicCardData(title, artist, url, cover))
+                }
+            }
+            ""
+        }.trim()
+        return cleaned to list
+    }
+
+    private fun emitMusicCards(ctx: Context, db: AppDatabase, ch: Character, cards: List<MusicCardData>) {
+        val isActive = App.activeChatCharacterId == ch.id && App.isForeground()
+        for (card in cards.take(3)) {
+            val meta = org.json.JSONObject()
+                .put("title", card.title)
+                .put("artist", card.artist)
+                .put("url", card.url)
+                .put("cover", card.cover)
+                .toString()
+            db.insertMessage(
+                ChatMsg(
+                    characterId = ch.id,
+                    fromBot = true,
+                    kind = MsgKind.MUSIC,
+                    text = meta,
+                    mediaPath = card.url
+                ),
+                incrementUnread = !isActive
+            )
+            if (!isActive && Prefs.notifyOn() && !ch.muted) {
+                notifyNewMsg(ctx, ch, "[音乐] ${card.title}")
+            }
+        }
+    }
 
     private fun extractImageTags(text: String, ch: Character): Pair<String, List<String>> {
         val prompts = mutableListOf<String>()
@@ -906,25 +976,40 @@ object ChatEngine {
             val nm = ctx.getSystemService(NotificationManager::class.java)
             val soundOn = Prefs.notifySoundOn()
             val vibrateOn = Prefs.notifyVibrateOn()
-            val channelId = App.ensureNotificationChannel(ctx, soundOn, vibrateOn)
+            val ringtoneStr = Prefs.notifyRingtoneUri()
+            val channelId = App.ensureNotificationChannel(ctx, soundOn, vibrateOn, ringtoneStr)
             val pi = PendingIntent.getActivity(
                 ctx, ch.id.hashCode(),
                 Intent(ctx, ChatActivity::class.java).putExtra("characterId", ch.id),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            var defaults = 0
-            if (soundOn) defaults = defaults or NotificationCompat.DEFAULT_SOUND
-            if (vibrateOn) defaults = defaults or NotificationCompat.DEFAULT_VIBRATE
+            val soundUri = if (soundOn) {
+                if (ringtoneStr.isNotBlank()) android.net.Uri.parse(ringtoneStr)
+                else android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+            } else null
+
             val builder = NotificationCompat.Builder(ctx, channelId)
                 .setSmallIcon(R.drawable.ic_launcher_app)
                 .setContentTitle(ch.name)
-                .setContentText(body.take(60))
+                .setContentText(body.take(80))
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
-                .setDefaults(defaults)
+                .setOnlyAlertOnce(false)
                 .setContentIntent(pi)
-            if (!soundOn) builder.setSound(null)
-            if (!vibrateOn) builder.setVibrate(longArrayOf(0L))
-            nm.notify(3000 + (ch.id.hashCode() and 0xFFFF), builder.build())
+            if (soundOn && soundUri != null) {
+                builder.setSound(soundUri)
+            } else {
+                builder.setSound(null)
+            }
+            if (vibrateOn) {
+                builder.setVibrate(longArrayOf(0L, 220L, 120L, 220L))
+            } else {
+                builder.setVibrate(longArrayOf(0L))
+            }
+            val notifId = 3000 + (ch.id.hashCode() and 0xFFFF)
+            nm.notify(notifId, builder.build())
         } catch (_: Exception) {}
     }
 }

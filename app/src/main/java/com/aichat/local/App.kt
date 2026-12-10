@@ -54,7 +54,10 @@ class App : Application() {
                 currentActivityRef = WeakReference(a)
                 ThemeManager.applyToActivity(a)
                 a.window?.decorView?.post { ThemeManager.applyToActivity(a) }
-                if (wasBg) ProactiveEngine.tickAsync(applicationContext)
+                if (wasBg) {
+                    com.aichat.local.worker.KeepAliveService.syncState(applicationContext)
+                    ProactiveEngine.tickAsync(applicationContext)
+                }
                 if (pendingNotifPermRequest && a !is OnboardingActivity) {
                     pendingNotifPermRequest = false
                     requestNotificationPermissionOnActivity(a)
@@ -195,25 +198,43 @@ class App : Application() {
                 ActivityCompat.requestPermissions(act, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
             } catch (_: Exception) {}
         }
-        fun ensureNotificationChannel(ctx: Context, soundOn: Boolean, vibrateOn: Boolean): String {
-            val id = when {
-                soundOn && vibrateOn -> "local_ai_msg_sv"
-                soundOn && !vibrateOn -> "local_ai_msg_s"
-                !soundOn && vibrateOn -> "local_ai_msg_v"
-                else -> "local_ai_msg_m"
+        fun ensureNotificationChannel(
+            ctx: Context,
+            soundOn: Boolean,
+            vibrateOn: Boolean,
+            ringtoneUriStr: String = Prefs.notifyRingtoneUri()
+        ): String {
+            val svTag = when {
+                soundOn && vibrateOn -> "sv"
+                soundOn -> "s"
+                vibrateOn -> "v"
+                else -> "m"
             }
+            val uriHash = if (soundOn && ringtoneUriStr.isNotBlank()) {
+                (ringtoneUriStr.hashCode() and 0xFFFFFF).toString(16)
+            } else "def"
+            val id = "xingyu_msg_v2_${svTag}_$uriHash"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val nm = ctx.getSystemService(NotificationManager::class.java)
                 if (nm.getNotificationChannel(id) == null) {
-                    val label = when {
-                        soundOn && vibrateOn -> "新消息（提示音 + 振动）"
-                        soundOn -> "新消息（仅提示音）"
-                        vibrateOn -> "新消息（仅振动）"
-                        else -> "新消息（静音）"
-                    }
-                    val ch = NotificationChannel(id, label, NotificationManager.IMPORTANCE_HIGH).apply {
+                    // 清理旧的不再使用的消息渠道，保持系统通知设置页整洁
+                    try {
+                        for (old in nm.notificationChannels) {
+                            if ((old.id.startsWith("xingyu_msg_v2_") || old.id.startsWith("local_ai_msg_")) && old.id != id) {
+                                nm.deleteNotificationChannel(old.id)
+                            }
+                        }
+                    } catch (_: Exception) {}
+                    val ch = NotificationChannel(id, "新消息通知", NotificationManager.IMPORTANCE_HIGH).apply {
+                        description = "接收角色回复、主动消息与定时提醒"
+                        enableLights(true)
+                        lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                         if (soundOn) {
-                            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                            val uri = if (ringtoneUriStr.isNotBlank()) {
+                                android.net.Uri.parse(ringtoneUriStr)
+                            } else {
+                                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                            }
                             val attrs = AudioAttributes.Builder()
                                 .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -223,7 +244,7 @@ class App : Application() {
                             setSound(null, null)
                         }
                         enableVibration(vibrateOn)
-                        if (vibrateOn) vibrationPattern = longArrayOf(0, 180, 120, 180)
+                        if (vibrateOn) vibrationPattern = longArrayOf(0L, 220L, 120L, 220L)
                     }
                     nm.createNotificationChannel(ch)
                 }

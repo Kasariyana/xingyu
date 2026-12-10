@@ -7,6 +7,7 @@ import com.aichat.local.data.Prefs
 import com.aichat.local.model.Character
 import com.aichat.local.model.ScheduleAvailability
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.random.Random
 
 /**
@@ -19,6 +20,7 @@ import kotlin.random.Random
 object ProactiveEngine {
     private const val TAG = "ProactiveEngine"
     private val bgExec = Executors.newSingleThreadExecutor()
+    private val tickRunning = AtomicBoolean(false)
 
     fun isInDnd(nowMs: Long = System.currentTimeMillis()): Boolean {
         if (!Prefs.dndEnabled()) return false
@@ -38,6 +40,15 @@ object ProactiveEngine {
     }
 
     fun tickBlocking(ctx: Context) {
+        if (!tickRunning.compareAndSet(false, true)) return
+        try {
+            tickBlockingInner(ctx)
+        } finally {
+            tickRunning.set(false)
+        }
+    }
+
+    private fun tickBlockingInner(ctx: Context) {
         val db = AppDatabase.get(ctx)
         val now = System.currentTimeMillis()
 

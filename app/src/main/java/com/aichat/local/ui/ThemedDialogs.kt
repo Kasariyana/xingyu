@@ -155,7 +155,7 @@ object ThemedDialogs {
             setPadding((22 * d).toInt(), (18 * d).toInt(), (22 * d).toInt(), (18 * d).toInt())
         }
         val tvDesc = TextView(ctx).apply {
-            text = "在这里，每一位伙伴都有自己的性格、心情、每日作息与星圈日常。TA 会记住你提过的小事，在忙碌后给你回信，在安静的夜里陪你聊聊心事，也会用声音和画面和你分享生活中的点滴瞬间。\n\n所有对话与回忆都安静地保存在你的手机本地，只属于你和 TA。"
+            text = "在这里，每一位伙伴都有自己的性格、心情、每日作息与星圈日常。TA 会记住你提过的小事，在忙碌后给你回信，在安静的夜里陪你聊聊心事，也会用声音和画面和你分享生活中的点滴瞬间。"
             setTextColor(textPrimary)
             textSize = 13.5f
             setLineSpacing(4 * d, 1.0f)

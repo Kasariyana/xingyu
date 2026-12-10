@@ -2,146 +2,109 @@
 
 # 星语 (XingYu)
 
-纯本机运行的 Android AI 角色聊天客户端，无需自建后端，配置、聊天记录与长期记忆均保存在本地。
+面向多角色长期对话与拟真陪伴场景的 Android 原生 AI 客户端。
 
 <p>
   <a href="https://github.com/Kasariyana/xingyu/releases/latest">
     <img src="https://img.shields.io/badge/Release-v1.4.0-4F46E5?style=flat-square&logo=github" alt="Release v1.4.0" />
   </a>
-  <img src="https://img.shields.io/badge/Platform-Android%207.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android" />
-  <img src="https://img.shields.io/badge/Language-Kotlin-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
-  <img src="https://img.shields.io/badge/Local%20RAG-ONNX%20Runtime-005CED?style=flat-square" alt="ONNX Runtime" />
+  <img src="https://img.shields.io/badge/Platform-Android%207.0%2B%20(arm64--v8a)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android" />
+  <img src="https://img.shields.io/badge/Language-Kotlin%201.9-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
+  <img src="https://img.shields.io/badge/Inference-ONNX%20Runtime%20%7C%20Vosk-005CED?style=flat-square" alt="ONNX Runtime & Vosk" />
 </p>
 
 <p>
-  <a href="#主要功能">主要功能</a> ·
-  <a href="#架构概览">架构概览</a> ·
-  <a href="#功能说明">功能说明</a> ·
-  <a href="#安装与使用">安装与使用</a> ·
-  <a href="#本地构建">本地构建</a>
+  <a href="#核心功能">核心功能</a> ·
+  <a href="#系统架构">系统架构</a> ·
+  <a href="#技术栈">技术栈</a> ·
+  <a href="#构建与运行">构建与运行</a>
 </p>
 
 </div>
 
 ---
 
-## 项目简介
+## 核心功能
 
-**星语 (XingYu)** 是一个原生 Android 客户端，直接由手机端连接你自行配置的大模型 API 或本机离线模型，面向多角色日常对话场景，提供角色卡管理、长期记忆、情绪与日程模拟、语音交互以及基础的用量统计与日志查看。
+### 1. 多模态与模型路由
+- **多供应商接入**：支持 LLM、TTS、ASR、图像生成、联网搜索、Embedding 与 Rerank 渠道的统一管理；LLM 与生图渠道支持单渠道多模型配置及单模型独立推理参数（Temperature、Max Tokens、Top P、Penalty）。
+- **模型能力声明**：自动识别并支持手动配置模型的视觉（Vision）、推理（Thinking）、工具调用（Tools）与联网能力。
+- **语音交互**：支持本机离线 Vosk 与在线 ASR 语音转写、Android 系统 TTS / 小米 MiMo 2.5 TTS（支持基于情绪与日程的动态风格映射）/ OpenAI 兼容 TTS，提供实时语音通话及按情境自动切换的语音回复策略。
+
+### 2. 角色系统与长期记忆
+- **角色卡管理**：每个角色可独立配置身份设定、外貌描述、回复规则、示例对话、模型与音色绑定，兼容 SillyTavern（`PNG` / `JSON`）角色卡导入导出，支持对话式辅助生成角色卡。
+- **混合检索长期记忆（RAG）**：支持 ONNX Runtime 端侧推理（`bge-small-zh-v1.5` 量化向量 + `ms-marco-MiniLM-L6-v2` 重排序）或在线 API；实现多维度加权召回（语义相似度、关键词、重要度、时效性）、日期感知检索、记忆演进覆盖、艾宾浩斯遗忘衰减与定期自动备份，支持按角色独立开关与自定义总结提示词。
+
+### 3. 拟真状态引擎
+- **PAD 三维情绪模型**：维护愉悦度（P）、唤醒度（A）与支配度（D），支持性格基线、自然回弹半衰期、单轮步长限制、5 档情绪影响强度及极端负面情绪阻断与破冰机制。
+- **每日日程与状态感知**：结合角色设定与记忆生成 24 小时逐小时日程（空闲 / 忙碌 / 睡眠），支持忙碌随机延时回复、睡眠免打扰与拍一拍临时叫醒；日程与主动对话支持独立模型与自定义提示词配置。
+- **主动交互与星圈**：支持后台主动发起对话、定时提醒与角色星圈动态发布（支持关闭 / 开启 / 随机配图及 1~9 张多图网格），动态与评论互动同步写入长期记忆。
+
+### 4. 工具调用、富媒体与可观测性
+- **工具与扩展技能（Skills）**：内置定时提醒、待办、实时天气、网页正文抓取，支持自定义 Prompt 技能与外部 HTTP Webhook 技能，可按角色独立开关；联网搜索支持 Tavily（多 Key 轮询与容错切换）与 SearXNG（支持 API Key 鉴权）。
+- **聊天富媒体渲染**：支持多规则叠加分段发送、长文折叠阅读、Markdown 图文渲染、音乐卡片分享与内置流式播放、AI 主动生图以及图片裁剪编辑。
+- **后台保活与通知**：支持前台常驻保活服务、AlarmManager 精准定时唤醒、系统通知渠道与自定义提示音/振动配置。
+- **用量统计与运行日志**：提供按时间周期（24h / 7d / 30d / 总计）、模型与会话维度的 Token/调用统计，以及可调级别、7 日滚动清理的脱敏运行日志。
 
 ---
 
-## 主要功能
-
-| 模块 | 说明 |
-| :--- | :--- |
-| **多供应商接入** | 支持配置多个 LLM、TTS、ASR、生图、联网搜索、向量与重排序渠道，支持为单个模型配置参数 |
-| **角色卡管理** | 独立配置人设、外貌描述、回复规则、模型与音色；兼容 SillyTavern (`PNG` / `JSON`) 角色卡导入导出，支持对话式辅助创建 |
-| **长期记忆** | 集成 ONNX Runtime 支持本机离线向量与重排序（也可切换在线 API），自动整理对话记忆并支持按日期检索与自动备份 |
-| **情绪与日程** | 基于 PAD 模型维护角色情绪状态；结合人设与记忆生成每日日程，支持忙碌延迟回复、睡眠免打扰与主动消息 |
-| **语音交互** | 支持本机离线 Vosk / 在线 ASR 语音输入、系统离线 TTS 与小米 MiMo 2.5 TTS，支持语音通话和按情境自动语音回复 |
-| **对话与动态** | 支持消息分段发送、长文折叠查看与导出、工具调用（联网搜索 / 生图 / 自定义技能）以及角色动态（星圈）互动 |
-| **统计与日志** | 提供按模型与会话分类的用量统计，以及可调级别、7 天滚动清理的本地运行日志 |
-
----
-
-## 架构概览
+## 系统架构
 
 ```mermaid
 flowchart LR
-    U["用户输入（文字 / 语音 / 图片）"] --> G["状态检查<br/>情绪 · 日程延时"]
-    G --> CTX["本地上下文组装"]
-    subgraph CTX["本地引擎"]
-        M["长期记忆<br/>ONNX 向量 + 重排序"]
-        P["PAD 情绪状态"]
-        S["每日日程"]
-        K["联网搜索 / 技能"]
+    UI["UI 层（Activity / Fragment / Custom Views）"] --> ENG["核心业务引擎"]
+    subgraph ENG["Core Engines"]
+        CE["ChatEngine<br/>对话编排 · 分段 · 富媒体"]
+        ME["MemoryEngine<br/>向量检索 · 重排 · 总结"]
+        LE["LifeEngine<br/>PAD 情绪 · 日程 · 主动消息 · 星圈"]
+        SE["SkillEngine & Tools<br/>Skills · 联网搜索 · 生图"]
     end
-    CTX --> LLM["LLM 接口"]
-    LLM --> OUT["消息输出与后台任务"]
-    subgraph OUT["输出与记录"]
-        SP["分段发送 / 长文折叠"]
-        VT["TTS 语音合成"]
-        BG["记忆总结 · 主动对话 · 动态"]
-        OB["用量统计 · 本地日志"]
+    ENG --> INF["推理与媒体层"]
+    subgraph INF["Inference & Media"]
+        API["OkHttp API Clients<br/>LLM / TTS / ASR / Image / Search"]
+        ONNX["ONNX Runtime<br/>BGE-zh + MiniLM Rerank"]
+        VOSK["Vosk & MediaPlayer<br/>离线 ASR · 流式音频"]
     end
-```
-
----
-
-## 功能说明
-
-<details>
-<summary><b>1. 模型供应商与离线推理</b></summary>
-
-- **LLM**：预置 DeepSeek、OpenAI、Gemini、通义千问、智谱 GLM、OpenRouter、Ollama 及自定义 OpenAI 兼容接口，支持自动拉取模型列表与视觉识别支持。
-- **TTS**：默认使用 Android 系统离线 TTS；支持小米 MiMo 2.5 TTS（内置官方音色，可开启基于当前情绪与日程的自动语气切换）以及标准 `/audio/speech` 接口。
-- **ASR**：支持本机离线 Vosk 中文模型（按需下载）与在线 Whisper / SenseVoice 接口。
-- **向量与重排序**：内置 `onnxruntime-android`，可按需下载量化版 `bge-small-zh-v1.5` 与 `ms-marco-MiniLM-L6-v2` 离线运行，也可切换为在线 API。
-- **搜索与生图**：支持 Tavily / SearXNG 联网检索及 OpenAI 兼容生图接口，可在对话中由模型按需触发，也可在探索页手动使用。
-
-</details>
-
-<details>
-<summary><b>2. 对话体验与语音策略</b></summary>
-
-- **分段与长文**：支持按标点、换行或自定义分隔符将回复拆分为多条气泡发送，并可配置发送间隔；超过设定字数阈值的长文本会折叠显示，点击可展开阅读或保存为 `.txt`。
-- **情境语音**：每个角色可独立设置为「关闭 / 智能情境 / 始终语音」，智能模式下会根据当前日程和情绪自动决定整轮回复使用语音还是文字，长回复默认回退为文字。
-
-</details>
-
-<details>
-<summary><b>3. 情绪、日程与动态</b></summary>
-
-- **PAD 情绪**：维护愉悦度、唤醒度与支配度三个维度，支持调整性格基线、自然回弹速度和情绪对回复的影响档位（5 档可选）；开启情绪阻断后，极度负面状态下会暂不回复。
-- **每日日程**：根据角色设定与近期记忆生成逐小时状态（空闲 / 忙碌 / 睡眠），忙碌时随机延迟回复，睡眠时延后回复，支持拍一拍叫醒并设置再次入睡时长。
-- **星圈**：角色可根据自身日程与状态主动发布动态（可选自动配图），支持点赞和评论，动态内容会同步记录到长期记忆。
-
-</details>
-
-<details>
-<summary><b>4. 长期记忆、用量与日志</b></summary>
-
-- **长期记忆**：达到设定对话轮数或每日结束时自动总结写入本地 SQLite，向量检索结合日期标签与衰减权重，支持手动管理与定期自动备份。
-- **用量统计（`设置 → 用量统计`）**：按 `24小时 / 近7天 / 近30天 / 总计` 统计 Token 消耗、请求次数、成功率与耗时，支持按模型和按会话查看占比。
-- **运行日志（`设置 → 运行日志`）**：支持 `DEBUG / INFO / WARN / ERROR / 关闭` 五档级别，按日滚动保留 7 天，自动脱敏 API Key。
-
-</details>
-
----
-
-## 安装与使用
-
-1. 前往 [Releases](https://github.com/Kasariyana/xingyu/releases/latest) 下载最新安装包（`arm64-v8a`）。
-2. 首次打开会进入 4 步初始化引导（LLM → 语音识别 → 语音合成 → 向量与重排序），各步骤均可跳过，后续在「我 → 设置」中修改。
-3. 应用内置默认角色卡，也可通过右上角 `+` 号新建或导入已有角色卡。
-
----
-
-## 本地构建
-
-环境要求：JDK 21、Android SDK 34、Gradle 8.9（仓库已包含 Gradle Wrapper）。
-
-```bash
-git clone https://github.com/Kasariyana/xingyu.git
-cd xingyu
-
-# 构建 Debug APK
-./gradlew :app:assembleDebug
-
-# 构建签名 Release APK（需自行准备 keystore 并传入密码）
-export XY_STORE_PASS="your_keystore_password"
-export XY_KEY_PASS="your_key_password"
-./gradlew :app:assembleRelease
+    ENG --> DATA["持久化与调度层"]
+    subgraph DATA["Storage & Scheduling"]
+        DB["SQLite (WAL) & SharedPrefs<br/>消息 · 记忆 · 日程 · 用量"]
+        BG["KeepAliveService · AlarmManager · WorkManager"]
+    end
 ```
 
 ---
 
 ## 技术栈
 
-- **客户端**：Kotlin · AndroidX · SQLite (WAL)
-- **端侧推理**：ONNX Runtime Android · Vosk Android
-- **网络与渲染**：OkHttp 4 · Glide · Markwon
+| 分类 | 技术选型 | 用途 |
+| :--- | :--- | :--- |
+| **开发语言与基础** | Kotlin 1.9 · AndroidX · Material Components | 原生 Android 应用架构与主题化组件 |
+| **异步与并发** | Kotlin Coroutines · Lifecycle · ThreadPoolExecutor | 异步推理调度、流式响应与后台任务并发控制 |
+| **网络通信** | OkHttp 4.12 | OpenAI 兼容接口、SSE 流式传输、TTS/ASR/生图与搜索请求 |
+| **端侧推理** | ONNX Runtime Android 1.19 · Vosk Android 0.3 | 端侧中文文本向量化、精排重排序与离线语音识别 |
+| **数据存储** | Android SQLite (WAL) · SharedPreferences | 会话记录、向量索引 BLOB、日程、动态、技能与用量持久化 |
+| **后台调度与推送** | Foreground Service · AlarmManager · WorkManager 2.9 | 后台常驻保活、精准定时唤醒、周期性状态巡检与系统通知 |
+| **富媒体渲染** | Glide 4.16 · Markwon 4.6 (`core` / `linkify` / `tables` / `image-glide`) | 图片加载与缓存、Markdown 图文渲染、自定义 Canvas 图表 |
+| **构建与优化** | Gradle 8.9 (KTS) · AGP 8 · R8 / ProGuard · `arm64-v8a` ABI 过滤 | 代码混淆压缩与包体优化 |
+
+---
+
+## 构建与运行
+
+**环境要求**：JDK 21、Android SDK 34、Gradle 8.9（已内置 Wrapper）。
+
+```bash
+git clone https://github.com/Kasariyana/xingyu.git
+cd xingyu
+
+# 编译 Debug APK
+./gradlew :app:assembleDebug
+
+# 编译签名 Release APK（需提供 keystore 密码环境变量）
+export XY_STORE_PASS="your_keystore_password"
+export XY_KEY_PASS="your_key_password"
+./gradlew :app:assembleRelease
+```
 
 ---
 
