@@ -71,30 +71,23 @@ class MeFragment : Fragment() {
 
     private fun showEditProfileDialog() {
         val options = arrayOf("修改我的昵称", "更换我的头像")
-        AlertDialog.Builder(requireContext())
-            .setTitle("个人资料")
-            .setItems(options) { _, which ->
-                if (which == 0) {
-                    val et = EditText(requireContext()).apply {
-                        setText(Prefs.myName())
-                        setPadding(48, 32, 48, 16)
-                    }
-                    AlertDialog.Builder(requireContext())
-                        .setTitle("修改昵称")
-                        .setView(et)
-                        .setPositiveButton("保存") { _, _ ->
-                            val n = et.text.toString().trim()
-                            if (n.isNotEmpty()) {
-                                Prefs.setMyName(n)
-                                refresh()
-                            }
-                        }
-                        .setNegativeButton("取消", null)
-                        .show()
-                } else {
-                    pickAvatar.launch("image/*")
+        ModernSheet.showActionMenu(requireContext(), title = "个人资料", items = options) { which ->
+            if (which == 0) {
+                val et = EditText(requireContext()).apply {
+                    setText(Prefs.myName())
+                    setBackgroundResource(R.drawable.bg_input_box)
+                    setPadding(32, 24, 32, 24)
                 }
+                ModernSheet.showCustomView(requireContext(), title = "修改昵称", contentView = et, positiveText = "保存") {
+                    val n = et.text.toString().trim()
+                    if (n.isNotEmpty()) {
+                        Prefs.setMyName(n)
+                        refresh()
+                    }
+                }
+            } else {
+                pickAvatar.launch("image/*")
             }
-            .show()
+        }
     }
 }

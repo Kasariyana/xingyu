@@ -75,14 +75,14 @@ class MemoryManageActivity : AppCompatActivity() {
             val emb = AppDatabase.get(this).getDefaultProvider(com.aichat.local.model.ProviderKind.EMBEDDING)
             val embReady = emb != null && (!(emb.presetKey == "local_emb" || emb.baseUrl.startsWith("local://")) || com.aichat.local.ai.LocalEmbeddingManager.isInstalled(this))
             if (!embReady) {
-                AlertDialog.Builder(this)
-                    .setTitle("尚未配置向量模型")
-                    .setMessage("当前未配置或未下载向量模型，长期记忆语义检索功能暂不可用，是否前往配置？")
-                    .setPositiveButton("前去配置") { _, _ ->
-                        startActivity(android.content.Intent(this, ProviderListActivity::class.java).putExtra("kind", com.aichat.local.model.ProviderKind.EMBEDDING))
-                    }
-                    .setNegativeButton("取消", null)
-                    .show()
+                ModernSheet.showConfirm(
+                    this,
+                    title = "尚未配置向量模型",
+                    message = "当前未配置或未下载向量模型，长期记忆语义检索功能暂不可用，是否前往配置？",
+                    positiveText = "前去配置"
+                ) {
+                    startActivity(android.content.Intent(this, ProviderListActivity::class.java).putExtra("kind", com.aichat.local.model.ProviderKind.EMBEDDING))
+                }
                 return@setOnClickListener
             }
             summarizeNow()
@@ -93,15 +93,17 @@ class MemoryManageActivity : AppCompatActivity() {
             Toast.makeText(this, "遗忘清理完成，淘汰 $dropped 条低留存记忆", Toast.LENGTH_SHORT).show()
         }
         findViewById<View>(R.id.btnClearAll).setOnClickListener {
-            AlertDialog.Builder(this)
-                .setMessage("确定清空「${ch.name}」的全部长期记忆？")
-                .setPositiveButton("清空") { _, _ ->
-                    AppDatabase.get(this).clearMemories(characterId)
-                    selectedDate = null
-                    reload()
-                }
-                .setNegativeButton("取消", null)
-                .show()
+            ModernSheet.showConfirm(
+                this,
+                title = "清空长期记忆",
+                message = "确定清空「${ch.name}」的全部长期记忆？",
+                positiveText = "清空",
+                destructive = true
+            ) {
+                AppDatabase.get(this).clearMemories(characterId)
+                selectedDate = null
+                reload()
+            }
         }
         findViewById<View>(R.id.btnPickDate).setOnClickListener { openDatePicker() }
 
@@ -244,55 +246,55 @@ class MemoryManageActivity : AppCompatActivity() {
         box.addView(etKw)
         box.addView(etImp)
 
-        AlertDialog.Builder(this)
-            .setTitle(if (existing == null) "手动新增记忆" else "编辑记忆")
-            .setView(box)
-            .setPositiveButton("保存") { _, _ ->
-                val content = etContent.text.toString().trim()
-                if (content.isEmpty()) return@setPositiveButton
-                val kw = etKw.text.toString().trim()
-                val imp = (etImp.text.toString().toIntOrNull() ?: 7).coerceIn(1, 10)
-                lifecycleScope.launch {
-                    withContext(Dispatchers.IO) {
-                        val db = AppDatabase.get(this@MemoryManageActivity)
-                        val now = System.currentTimeMillis()
-                        val embProvider = db.getDefaultProvider(ProviderKind.EMBEDDING)
-                        val vec = if (embProvider != null && embProvider.baseUrl.isNotBlank()) {
-                            EmbeddingClient.embed(
-                                embProvider,
-                                MemoryEngine.buildEmbeddingText(content, kw, existing?.createdAt ?: now)
-                            ).getOrNull()
-                        } else existing?.embedding
-                        if (existing == null) {
-                            db.insertMemory(
-                                MemoryItem(
-                                    characterId = characterId,
-                                    content = content,
-                                    keywords = kw,
-                                    importance = imp,
-                                    embedding = vec,
-                                    createdAt = now,
-                                    updatedAt = now,
-                                    lastRecalledAt = now
-                                )
+        ModernSheet.showCustomView(
+            this,
+            title = if (existing == null) "手动新增记忆" else "编辑记忆",
+            contentView = box,
+            positiveText = "保存"
+        ) {
+            val content = etContent.text.toString().trim()
+            if (content.isEmpty()) return@showCustomView
+            val kw = etKw.text.toString().trim()
+            val imp = (etImp.text.toString().toIntOrNull() ?: 7).coerceIn(1, 10)
+            lifecycleScope.launch {
+                withContext(Dispatchers.IO) {
+                    val db = AppDatabase.get(this@MemoryManageActivity)
+                    val now = System.currentTimeMillis()
+                    val embProvider = db.getDefaultProvider(ProviderKind.EMBEDDING)
+                    val vec = if (embProvider != null && embProvider.baseUrl.isNotBlank()) {
+                        EmbeddingClient.embed(
+                            embProvider,
+                            MemoryEngine.buildEmbeddingText(content, kw, existing?.createdAt ?: now)
+                        ).getOrNull()
+                    } else existing?.embedding
+                    if (existing == null) {
+                        db.insertMemory(
+                            MemoryItem(
+                                characterId = characterId,
+                                content = content,
+                                keywords = kw,
+                                importance = imp,
+                                embedding = vec,
+                                createdAt = now,
+                                updatedAt = now,
+                                lastRecalledAt = now
                             )
-                        } else {
-                            db.updateMemory(
-                                existing.copy(
-                                    content = content,
-                                    keywords = kw,
-                                    importance = imp,
-                                    embedding = vec,
-                                    updatedAt = now
-                                )
+                        )
+                    } else {
+                        db.updateMemory(
+                            existing.copy(
+                                content = content,
+                                keywords = kw,
+                                importance = imp,
+                                embedding = vec,
+                                updatedAt = now
                             )
-                        }
+                        )
                     }
-                    reload()
                 }
+                reload()
             }
-            .setNegativeButton("取消", null)
-            .show()
+        }
     }
 
     private inner class MemAdapter : RecyclerView.Adapter<VH>() {
@@ -316,21 +318,23 @@ class MemoryManageActivity : AppCompatActivity() {
             h.kw.text = if (m.keywords.isNotBlank()) "短语标签：${m.keywords}" else "无短语标签"
 
             h.itemView.setOnClickListener {
-                AlertDialog.Builder(this@MemoryManageActivity)
-                    .setItems(arrayOf("编辑记忆", if (m.pinned) "取消置顶" else "置顶为核心记忆（永不遗忘）", "删除")) { _, w ->
-                        when (w) {
-                            0 -> showEditMemoryDialog(m)
-                            1 -> {
-                                AppDatabase.get(this@MemoryManageActivity).updateMemory(m.copy(pinned = !m.pinned))
-                                reload()
-                            }
-                            2 -> {
-                                AppDatabase.get(this@MemoryManageActivity).deleteMemory(m.id)
-                                reload()
-                            }
+                ModernSheet.showActionMenu(
+                    this@MemoryManageActivity,
+                    items = arrayOf("编辑记忆", if (m.pinned) "取消置顶" else "置顶为核心记忆（永不遗忘）", "删除"),
+                    destructiveIndices = setOf(2)
+                ) { w ->
+                    when (w) {
+                        0 -> showEditMemoryDialog(m)
+                        1 -> {
+                            AppDatabase.get(this@MemoryManageActivity).updateMemory(m.copy(pinned = !m.pinned))
+                            reload()
+                        }
+                        2 -> {
+                            AppDatabase.get(this@MemoryManageActivity).deleteMemory(m.id)
+                            reload()
                         }
                     }
-                    .show()
+                }
             }
         }
     }

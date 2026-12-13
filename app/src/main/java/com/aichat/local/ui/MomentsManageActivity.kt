@@ -155,20 +155,15 @@ class MomentsManageActivity : AppCompatActivity() {
         box.addView(iv)
         box.addView(imgActions)
 
-        AlertDialog.Builder(this)
-            .setTitle("编辑星圈动态")
-            .setView(box)
-            .setPositiveButton("保存") { _, _ ->
-                val newText = et.text.toString().trim()
-                if (newText.isEmpty() && editingImagePath.isNullOrBlank()) {
-                    Toast.makeText(this, "文案和配图不能同时为空", Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
-                }
-                db.updateMoment(post.id, newText, editingImagePath)
-                Toast.makeText(this, "已更新星圈动态", Toast.LENGTH_SHORT).show()
+        ModernSheet.showCustomView(this, title = "编辑星圈动态", contentView = box, positiveText = "保存") {
+            val newText = et.text.toString().trim()
+            if (newText.isEmpty() && editingImagePath.isNullOrBlank()) {
+                Toast.makeText(this, "文案和配图不能同时为空", Toast.LENGTH_SHORT).show()
+                return@showCustomView
             }
-            .setNegativeButton("取消", null)
-            .show()
+            db.updateMoment(post.id, newText, editingImagePath)
+            Toast.makeText(this, "已更新星圈动态", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private inner class ManageAdapter : RecyclerView.Adapter<ManageVH>() {
@@ -277,15 +272,16 @@ class MomentsManageActivity : AppCompatActivity() {
                 setColor(Color.argb(24, Color.red(red), Color.green(red), Color.blue(red)))
             }
             holder.btnDelete.setOnClickListener {
-                AlertDialog.Builder(this@MomentsManageActivity)
-                    .setTitle("删除星圈动态")
-                    .setMessage("确定删除这条星圈动态及所有评论吗？")
-                    .setPositiveButton("删除") { _, _ ->
-                        db.deleteMoment(post.id)
-                        Toast.makeText(this@MomentsManageActivity, "已删除", Toast.LENGTH_SHORT).show()
-                    }
-                    .setNegativeButton("取消", null)
-                    .show()
+                ModernSheet.showConfirm(
+                    this@MomentsManageActivity,
+                    title = "删除星圈动态",
+                    message = "确定删除这条星圈动态及所有评论吗？",
+                    positiveText = "删除",
+                    destructive = true
+                ) {
+                    db.deleteMoment(post.id)
+                    Toast.makeText(this@MomentsManageActivity, "已删除", Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }

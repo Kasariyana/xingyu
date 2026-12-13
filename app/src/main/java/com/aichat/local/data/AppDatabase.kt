@@ -5,6 +5,13 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import com.aichat.local.data.dao.CharacterDao
+import com.aichat.local.data.dao.MemoryDao
+import com.aichat.local.data.dao.MessageDao
+import com.aichat.local.data.dao.MomentsDao
+import com.aichat.local.data.dao.ProviderDao
+import com.aichat.local.data.dao.ScheduleDao
+import com.aichat.local.data.dao.SkillsDao
 import com.aichat.local.model.Character
 import com.aichat.local.model.ChatMsg
 import com.aichat.local.model.FavoriteItem
@@ -28,10 +35,13 @@ import java.nio.ByteOrder
 
 class AppDatabase private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "local_ai_chat.db", null, 10) {
 
-    private val providerDao = com.aichat.local.data.dao.ProviderDao(this)
-    private val memoryDao = com.aichat.local.data.dao.MemoryDao(this)
-    private val momentsDao = com.aichat.local.data.dao.MomentsDao(this)
-    private val skillsDao = com.aichat.local.data.dao.SkillsDao(this)
+    private val providerDao = ProviderDao(this)
+    private val characterDao = CharacterDao(this)
+    private val messageDao = MessageDao(this)
+    private val memoryDao = MemoryDao(this)
+    private val scheduleDao = ScheduleDao(this)
+    private val momentsDao = MomentsDao(this)
+    private val skillsDao = SkillsDao(this)
 
     private val _version = MutableStateFlow(0L)
     val version: StateFlow<Long> = _version
@@ -436,64 +446,9 @@ class AppDatabase private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "loc
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_usage_ts ON usage_logs(ts)")
     }
 
-    @Synchronized
-    fun insertUsageLog(r: UsageRecord) {
-        writableDatabase.insert(
-            "usage_logs",
-            null,
-            ContentValues().apply {
-                put("ts", r.ts)
-                put("kind", r.kind)
-                put("provider_name", r.providerName)
-                put("model", r.model)
-                put("character_id", r.characterId)
-                put("character_name", r.characterName)
-                put("prompt_tokens", r.promptTokens)
-                put("completion_tokens", r.completionTokens)
-                put("total_tokens", r.totalTokens)
-                put("chars_count", r.charsCount)
-                put("duration_ms", r.durationMs)
-                put("success", if (r.success) 1 else 0)
-            }
-        )
-    }
-
-    @Synchronized
-    fun queryUsageLogs(sinceMs: Long): List<UsageRecord> {
-        val out = mutableListOf<UsageRecord>()
-        val c = if (sinceMs > 0L) {
-            readableDatabase.rawQuery("SELECT * FROM usage_logs WHERE ts >= ? ORDER BY ts ASC", arrayOf(sinceMs.toString()))
-        } else {
-            readableDatabase.rawQuery("SELECT * FROM usage_logs ORDER BY ts ASC", null)
-        }
-        c.use {
-            while (it.moveToNext()) {
-                out.add(
-                    UsageRecord(
-                        id = it.getLong(it.getColumnIndexOrThrow("id")),
-                        ts = it.getLong(it.getColumnIndexOrThrow("ts")),
-                        kind = it.getString(it.getColumnIndexOrThrow("kind")),
-                        providerName = it.getString(it.getColumnIndexOrThrow("provider_name")),
-                        model = it.getString(it.getColumnIndexOrThrow("model")),
-                        characterId = it.getString(it.getColumnIndexOrThrow("character_id")),
-                        characterName = it.getString(it.getColumnIndexOrThrow("character_name")),
-                        promptTokens = it.getInt(it.getColumnIndexOrThrow("prompt_tokens")),
-                        completionTokens = it.getInt(it.getColumnIndexOrThrow("completion_tokens")),
-                        totalTokens = it.getInt(it.getColumnIndexOrThrow("total_tokens")),
-                        charsCount = it.getInt(it.getColumnIndexOrThrow("chars_count")),
-                        durationMs = it.getLong(it.getColumnIndexOrThrow("duration_ms")),
-                        success = it.getInt(it.getColumnIndexOrThrow("success")) != 0
-                    )
-                )
-            }
-        }
-        return out
-    }
-
-    @Synchronized
-    fun clearUsageLogs() {
-        writableDatabase.delete("usage_logs", null, null)
-    }
+    @Synchronized fun insertUsageLog(r: UsageRecord) = scheduleDao.insertUsageLog(r)
+    @Synchronized fun queryUsageLogs(sinceMs: Long): List<UsageRecord> = scheduleDao.queryUsageLogs(sinceMs)
+    @Synchronized fun clearUsageLogs() = scheduleDao.clearUsageLogs()
 
     private fun createSkillTables(db: SQLiteDatabase) {
         db.execSQL(
@@ -552,461 +507,38 @@ class AppDatabase private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "loc
     @Synchronized fun setDefaultProvider(kind: String, id: String) = providerDao.setDefaultProvider(kind, id)
     @Synchronized fun deleteProvider(id: String) = providerDao.deleteProvider(id)
 
-    // ---------- Characters ----------
+    // ---------- Characters (delegated to CharacterDao) ----------
 
-    @Synchronized
-    fun getAllCharacters(): List<Character> {
-        val out = mutableListOf<Character>()
-        readableDatabase.query(
-            "characters", null, null, null, null, null,
-            "pinned DESC, last_msg_time DESC, name ASC"
-        ).use { c ->
-            while (c.moveToNext()) out.add(readCharacter(c))
-        }
-        return out
-    }
+    @Synchronized fun getAllCharacters(): List<Character> = characterDao.getAllCharacters()
+    @Synchronized fun getChatListCharacters(): List<Character> = characterDao.getChatListCharacters()
+    @Synchronized fun removeFromChatList(id: String) = characterDao.removeFromChatList(id)
+    @Synchronized fun getCharacter(id: String): Character? = characterDao.getCharacter(id)
+    @Synchronized fun upsertCharacter(ch: Character) = characterDao.upsertCharacter(ch)
+    @Synchronized fun deleteCharacter(id: String) = characterDao.deleteCharacter(id)
+    @Synchronized fun cleanupOrphanMoments() = characterDao.cleanupOrphanMoments()
+    @Synchronized fun setPinned(id: String, v: Boolean) = characterDao.setPinned(id, v)
+    @Synchronized fun setMuted(id: String, v: Boolean) = characterDao.setMuted(id, v)
+    @Synchronized fun setUnread(id: String, v: Int) = characterDao.setUnread(id, v)
+    @Synchronized fun setDraft(id: String, v: String) = characterDao.setDraft(id, v)
+    @Synchronized fun setTtsAutoVoiceConfig(id: String, mode: Int, freq: Int) = characterDao.setTtsAutoVoiceConfig(id, mode, freq)
+    @Synchronized fun setSplitConfig(id: String, splitBubbles: Int, splitRule: String, streamSegment: Int) = characterDao.setSplitConfig(id, splitBubbles, splitRule, streamSegment)
+    @Synchronized fun setToolConfig(id: String, imageGenEnabled: Boolean, imageGenFreq: Int, webSearchEnabled: Boolean) = characterDao.setToolConfig(id, imageGenEnabled, imageGenFreq, webSearchEnabled)
+    @Synchronized fun setLastSummarizedMsgId(id: String, msgId: Long) = characterDao.setLastSummarizedMsgId(id, msgId)
+    @Synchronized fun updatePadState(characterId: String, p: Float, a: Float, d: Float, updatedAt: Long = System.currentTimeMillis()) = characterDao.updatePadState(characterId, p, a, d, updatedAt)
+    @Synchronized fun recordProactiveSent(characterId: String, dateStr: String, nowMs: Long = System.currentTimeMillis()) = characterDao.recordProactiveSent(characterId, dateStr, nowMs)
 
-    @Synchronized
-    fun getChatListCharacters(): List<Character> {
-        val out = mutableListOf<Character>()
-        readableDatabase.query(
-            "characters", null, "in_chat_list=1", null, null, null,
-            "pinned DESC, last_msg_time DESC, name ASC"
-        ).use { c ->
-            while (c.moveToNext()) out.add(readCharacter(c))
-        }
-        return out
-    }
+    // ---------- Messages (delegated to MessageDao) ----------
 
-    @Synchronized
-    fun removeFromChatList(id: String) {
-        val cv = ContentValues().apply {
-            put("in_chat_list", 0)
-            put("unread", 0)
-        }
-        writableDatabase.update("characters", cv, "id=?", arrayOf(id))
-        bump()
-    }
-
-    @Synchronized
-    fun getCharacter(id: String): Character? {
-        readableDatabase.query("characters", null, "id=?", arrayOf(id), null, null, null).use { c ->
-            if (c.moveToFirst()) return readCharacter(c)
-        }
-        return null
-    }
-
-    @Synchronized
-    fun upsertCharacter(ch: Character) {
-        val cv = ContentValues().apply {
-            put("id", ch.id)
-            put("name", ch.name)
-            put("avatar_path", ch.avatarPath)
-            put("appearance", ch.appearance)
-            put("system_prompt", ch.systemPrompt)
-            put("reply_rules", ch.replyRules)
-            put("example_dialogue", ch.exampleDialogue)
-            put("world_info", ch.worldInfo)
-            put("greeting", ch.greeting)
-            put("user_relation", ch.userRelation)
-            put("llm_provider_id", ch.llmProviderId)
-            put("tts_provider_id", ch.ttsProviderId)
-            put("tts_voice", ch.ttsVoice)
-            put("tts_style", ch.ttsStyle)
-            put("tts_auto_voice", ch.ttsAutoVoiceMode)
-        put("tts_auto_freq", ch.ttsAutoFreq)
-            put("split_bubbles", ch.splitBubbles)
-            put("split_rule", ch.splitRule)
-            put("stream_segment", ch.streamSegment)
-            put("image_gen_enabled", if (ch.imageGenEnabled) 1 else 0)
-            put("image_gen_freq", ch.imageGenFreq)
-            put("web_search_enabled", if (ch.webSearchEnabled) 1 else 0)
-            put("pad_enabled", if (ch.padEnabled) 1 else 0)
-            put("pad_p", ch.padP)
-            put("pad_a", ch.padA)
-            put("pad_d", ch.padD)
-            put("pad_base_p", ch.padBaseP)
-            put("pad_base_a", ch.padBaseA)
-            put("pad_base_d", ch.padBaseD)
-            put("pad_updated_at", ch.padUpdatedAt)
-            put("schedule_enabled", if (ch.scheduleEnabled) 1 else 0)
-            put("delay_reply_enabled", if (ch.delayReplyEnabled) 1 else 0)
-            put("busy_delay_min_sec", ch.busyDelayMinSec)
-            put("busy_delay_max_sec", ch.busyDelayMaxSec)
-            put("wake_up_on_poke", if (ch.wakeUpOnPoke) 1 else 0)
-            put("proactive_enabled", if (ch.proactiveEnabled) 1 else 0)
-            put("proactive_level", ch.proactiveLevel)
-            put("proactive_cooldown_min", ch.proactiveCooldownMin)
-            put("proactive_daily_limit", ch.proactiveDailyLimit)
-            put("proactive_sent_today", ch.proactiveSentToday)
-            put("proactive_sent_date", ch.proactiveSentDate)
-            put("last_proactive_at", ch.lastProactiveAt)
-            put("moments_enabled", if (ch.momentsEnabled) 1 else 0)
-            put("moments_with_image", if (ch.momentsWithImage) 1 else 0)
-            put("moments_cooldown_min", ch.momentsCooldownMin)
-            put("moments_daily_limit", ch.momentsDailyLimit)
-            put("moments_sent_today", ch.momentsSentToday)
-            put("moments_sent_date", ch.momentsSentDate)
-            put("last_moment_at", ch.lastMomentAt)
-            put("context_turns", ch.contextTurns)
-            put("memory_enabled", if (ch.memoryEnabled) 1 else 0)
-            put("memory_inject_count", ch.memoryInjectCount)
-            put("last_summarized_msg_id", ch.lastSummarizedMsgId)
-            put("pinned", if (ch.pinned) 1 else 0)
-            put("muted", if (ch.muted) 1 else 0)
-            put("in_chat_list", if (ch.inChatList) 1 else 0)
-            put("unread", ch.unread)
-            put("draft", ch.draft)
-            put("last_msg_preview", ch.lastMsgPreview)
-            put("last_msg_time", ch.lastMsgTime)
-        }
-        writableDatabase.insertWithOnConflict("characters", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
-        bump()
-    }
-
-    @Synchronized
-    fun deleteCharacter(id: String) {
-        clearMessages(id)
-        clearMemories(id)
-        writableDatabase.delete("schedules", "character_id=?", arrayOf(id))
-        writableDatabase.delete("pending_replies", "character_id=?", arrayOf(id))
-        writableDatabase.execSQL(
-            "DELETE FROM moment_comments WHERE author_id=? OR moment_id IN (SELECT id FROM moments WHERE author_id=?)",
-            arrayOf(id, id)
-        )
-        writableDatabase.delete("moments", "author_id=?", arrayOf(id))
-        writableDatabase.delete("characters", "id=?", arrayOf(id))
-        bump()
-    }
-
-    /**
-     * 清理历史已删除角色遗留的孤儿朋友圈与评论（保留用户自己 "me" 的动态）。
-     */
-    @Synchronized
-    fun cleanupOrphanMoments() {
-        writableDatabase.execSQL(
-            "DELETE FROM moment_comments WHERE moment_id IN (SELECT id FROM moments WHERE author_id != 'me' AND author_id NOT IN (SELECT id FROM characters))"
-        )
-        writableDatabase.execSQL(
-            "DELETE FROM moment_comments WHERE author_id != 'me' AND author_id NOT IN (SELECT id FROM characters)"
-        )
-        writableDatabase.execSQL(
-            "DELETE FROM moments WHERE author_id != 'me' AND author_id NOT IN (SELECT id FROM characters)"
-        )
-        bump()
-    }
-
-    @Synchronized fun setPinned(id: String, v: Boolean) { updateCharCol(id, "pinned", if (v) 1 else 0) }
-    @Synchronized fun setMuted(id: String, v: Boolean) { updateCharCol(id, "muted", if (v) 1 else 0) }
-    @Synchronized fun setUnread(id: String, v: Int) { updateCharCol(id, "unread", v.coerceAtLeast(0)) }
-    @Synchronized fun setDraft(id: String, v: String) {
-        val cv = ContentValues().apply { put("draft", v) }
-        writableDatabase.update("characters", cv, "id=?", arrayOf(id))
-        bump()
-    }
-    @Synchronized fun setTtsAutoVoiceConfig(id: String, mode: Int, freq: Int) {
-        writableDatabase.update(
-            "characters",
-            ContentValues().apply {
-                put("tts_auto_voice", mode.coerceIn(0, 2))
-                put("tts_auto_freq", freq.coerceIn(0, 2))
-            },
-            "id=?",
-            arrayOf(id)
-        )
-        bump()
-    }
-    @Synchronized fun setSplitConfig(id: String, splitBubbles: Int, splitRule: String, streamSegment: Int) {
-        val cv = ContentValues().apply {
-            put("split_bubbles", splitBubbles)
-            put("split_rule", splitRule)
-            put("stream_segment", streamSegment)
-        }
-        writableDatabase.update("characters", cv, "id=?", arrayOf(id))
-        bump()
-    }
-    @Synchronized fun setToolConfig(id: String, imageGenEnabled: Boolean, imageGenFreq: Int, webSearchEnabled: Boolean) {
-        val cv = ContentValues().apply {
-            put("image_gen_enabled", if (imageGenEnabled) 1 else 0)
-            put("image_gen_freq", imageGenFreq.coerceIn(0, 2))
-            put("web_search_enabled", if (webSearchEnabled) 1 else 0)
-        }
-        writableDatabase.update("characters", cv, "id=?", arrayOf(id))
-        bump()
-    }
-    @Synchronized fun setLastSummarizedMsgId(id: String, msgId: Long) {
-        val cv = ContentValues().apply { put("last_summarized_msg_id", msgId) }
-        writableDatabase.update("characters", cv, "id=?", arrayOf(id))
-    }
-
-    private fun updateCharCol(id: String, col: String, v: Int) {
-        val cv = ContentValues().apply { put(col, v) }
-        writableDatabase.update("characters", cv, "id=?", arrayOf(id))
-        bump()
-    }
-
-    private fun readCharacter(c: Cursor) = Character(
-        id = c.getString(c.getColumnIndexOrThrow("id")),
-        name = c.getString(c.getColumnIndexOrThrow("name")),
-        avatarPath = c.getString(c.getColumnIndexOrThrow("avatar_path")),
-        appearance = c.getString(c.getColumnIndexOrThrow("appearance")),
-        systemPrompt = c.getString(c.getColumnIndexOrThrow("system_prompt")),
-        replyRules = c.getString(c.getColumnIndexOrThrow("reply_rules")),
-        exampleDialogue = c.getString(c.getColumnIndexOrThrow("example_dialogue")),
-        worldInfo = c.getString(c.getColumnIndexOrThrow("world_info")),
-        greeting = c.getString(c.getColumnIndexOrThrow("greeting")),
-        userRelation = c.getString(c.getColumnIndexOrThrow("user_relation")),
-        llmProviderId = c.getString(c.getColumnIndexOrThrow("llm_provider_id")),
-        ttsProviderId = c.getString(c.getColumnIndexOrThrow("tts_provider_id")),
-        ttsVoice = c.getString(c.getColumnIndexOrThrow("tts_voice")),
-        ttsStyle = c.getString(c.getColumnIndexOrThrow("tts_style")),
-        ttsAutoVoiceMode = c.getInt(c.getColumnIndexOrThrow("tts_auto_voice")).coerceIn(0, 2),
-        ttsAutoFreq = run {
-            val idx = c.getColumnIndex("tts_auto_freq")
-            if (idx >= 0) c.getInt(idx).coerceIn(0, 2) else 1
-        },
-        splitBubbles = c.getInt(c.getColumnIndexOrThrow("split_bubbles")),
-        splitRule = c.getString(c.getColumnIndexOrThrow("split_rule")),
-        streamSegment = c.getInt(c.getColumnIndexOrThrow("stream_segment")),
-        imageGenEnabled = c.getInt(c.getColumnIndexOrThrow("image_gen_enabled")) != 0,
-        imageGenFreq = c.getInt(c.getColumnIndexOrThrow("image_gen_freq")),
-        webSearchEnabled = c.getInt(c.getColumnIndexOrThrow("web_search_enabled")) != 0,
-        padEnabled = c.getInt(c.getColumnIndexOrThrow("pad_enabled")) != 0,
-        padP = c.getFloat(c.getColumnIndexOrThrow("pad_p")),
-        padA = c.getFloat(c.getColumnIndexOrThrow("pad_a")),
-        padD = c.getFloat(c.getColumnIndexOrThrow("pad_d")),
-        padBaseP = c.getFloat(c.getColumnIndexOrThrow("pad_base_p")),
-        padBaseA = c.getFloat(c.getColumnIndexOrThrow("pad_base_a")),
-        padBaseD = c.getFloat(c.getColumnIndexOrThrow("pad_base_d")),
-        padUpdatedAt = c.getLong(c.getColumnIndexOrThrow("pad_updated_at")),
-        scheduleEnabled = c.getInt(c.getColumnIndexOrThrow("schedule_enabled")) != 0,
-        delayReplyEnabled = c.getInt(c.getColumnIndexOrThrow("delay_reply_enabled")) != 0,
-        busyDelayMinSec = c.getInt(c.getColumnIndexOrThrow("busy_delay_min_sec")),
-        busyDelayMaxSec = c.getInt(c.getColumnIndexOrThrow("busy_delay_max_sec")),
-        wakeUpOnPoke = c.getInt(c.getColumnIndexOrThrow("wake_up_on_poke")) != 0,
-        proactiveEnabled = c.getInt(c.getColumnIndexOrThrow("proactive_enabled")) != 0,
-        proactiveLevel = c.getInt(c.getColumnIndexOrThrow("proactive_level")),
-        proactiveCooldownMin = c.getInt(c.getColumnIndexOrThrow("proactive_cooldown_min")),
-        proactiveDailyLimit = c.getInt(c.getColumnIndexOrThrow("proactive_daily_limit")),
-        proactiveSentToday = c.getInt(c.getColumnIndexOrThrow("proactive_sent_today")),
-        proactiveSentDate = c.getString(c.getColumnIndexOrThrow("proactive_sent_date")),
-        lastProactiveAt = c.getLong(c.getColumnIndexOrThrow("last_proactive_at")),
-        momentsEnabled = c.getInt(c.getColumnIndexOrThrow("moments_enabled")) != 0,
-        momentsWithImage = c.getInt(c.getColumnIndexOrThrow("moments_with_image")) != 0,
-        momentsCooldownMin = c.getInt(c.getColumnIndexOrThrow("moments_cooldown_min")),
-        momentsDailyLimit = c.getInt(c.getColumnIndexOrThrow("moments_daily_limit")),
-        momentsSentToday = c.getInt(c.getColumnIndexOrThrow("moments_sent_today")),
-        momentsSentDate = c.getString(c.getColumnIndexOrThrow("moments_sent_date")),
-        lastMomentAt = c.getLong(c.getColumnIndexOrThrow("last_moment_at")),
-        contextTurns = c.getInt(c.getColumnIndexOrThrow("context_turns")),
-        memoryEnabled = c.getInt(c.getColumnIndexOrThrow("memory_enabled")) != 0,
-        memoryInjectCount = c.getInt(c.getColumnIndexOrThrow("memory_inject_count")),
-        lastSummarizedMsgId = c.getLong(c.getColumnIndexOrThrow("last_summarized_msg_id")),
-        pinned = c.getInt(c.getColumnIndexOrThrow("pinned")) != 0,
-        muted = c.getInt(c.getColumnIndexOrThrow("muted")) != 0,
-        inChatList = c.getInt(c.getColumnIndexOrThrow("in_chat_list")) != 0,
-        unread = c.getInt(c.getColumnIndexOrThrow("unread")),
-        draft = c.getString(c.getColumnIndexOrThrow("draft")),
-        lastMsgPreview = c.getString(c.getColumnIndexOrThrow("last_msg_preview")),
-        lastMsgTime = c.getLong(c.getColumnIndexOrThrow("last_msg_time"))
-    )
-
-    // ---------- Messages ----------
-
-    @Synchronized
-    fun insertMessage(msg: ChatMsg, incrementUnread: Boolean): ChatMsg {
-        val cv = ContentValues().apply {
-            put("character_id", msg.characterId)
-            put("from_bot", if (msg.fromBot) 1 else 0)
-            put("kind", msg.kind)
-            put("text", msg.text)
-            put("media_path", msg.mediaPath)
-            put("duration_sec", msg.durationSec)
-            put("file_size", msg.fileSize)
-            put("quote_text", msg.quoteText)
-            put("timestamp", msg.timestamp)
-        }
-        val rowId = writableDatabase.insert("messages", null, cv)
-        val preview = when (msg.kind) {
-            MsgKind.IMAGE -> "[图片]"
-            MsgKind.VOICE -> "[语音]"
-            MsgKind.FILE -> "[文件] ${msg.text}"
-            MsgKind.CALL -> "[语音通话]"
-            MsgKind.MUSIC -> {
-                val t = try { org.json.JSONObject(msg.text).optString("title", "音乐") } catch (_: Exception) { "音乐" }
-                "[音乐] $t"
-            }
-            else -> msg.text.replace('\n', ' ')
-        }
-        if (incrementUnread) {
-            writableDatabase.execSQL(
-                "UPDATE characters SET in_chat_list=1, last_msg_preview=?, last_msg_time=?, unread=unread+1 WHERE id=?",
-                arrayOf(preview, msg.timestamp, msg.characterId)
-            )
-        } else {
-            writableDatabase.execSQL(
-                "UPDATE characters SET in_chat_list=1, last_msg_preview=?, last_msg_time=? WHERE id=?",
-                arrayOf(preview, msg.timestamp, msg.characterId)
-            )
-        }
-        bump()
-        return msg.copy(id = rowId)
-    }
-
-    @Synchronized
-    fun getMessages(characterId: String, limit: Int = 300): List<ChatMsg> {
-        val out = mutableListOf<ChatMsg>()
-        readableDatabase.query(
-            "messages", null, "character_id=?", arrayOf(characterId),
-            null, null, "id DESC", limit.toString()
-        ).use { c ->
-            while (c.moveToNext()) out.add(readMsg(c))
-        }
-        out.reverse()
-        return out
-    }
-
-    @Synchronized
-    fun getMessagesAfter(characterId: String, afterId: Long): List<ChatMsg> {
-        val out = mutableListOf<ChatMsg>()
-        readableDatabase.query(
-            "messages", null, "character_id=? AND id>? AND kind IN (0, 2)",
-            arrayOf(characterId, afterId.toString()), null, null, "id ASC"
-        ).use { c ->
-            while (c.moveToNext()) out.add(readMsg(c))
-        }
-        return out
-    }
-
-    @Synchronized
-    fun searchMessages(keyword: String, characterId: String? = null): List<ChatMsg> {
-        if (keyword.isBlank()) return emptyList()
-        val out = mutableListOf<ChatMsg>()
-        val like = "%$keyword%"
-        val sel = if (characterId != null) "character_id=? AND text LIKE ?" else "text LIKE ?"
-        val args = if (characterId != null) arrayOf(characterId, like) else arrayOf(like)
-        readableDatabase.query("messages", null, sel, args, null, null, "id DESC", "150").use { c ->
-            while (c.moveToNext()) out.add(readMsg(c))
-        }
-        return out
-    }
-
-    @Synchronized
-    fun getMessagesByKind(kind: Int, characterId: String? = null, limit: Int = 200): List<ChatMsg> {
-        val out = mutableListOf<ChatMsg>()
-        val sel = if (characterId != null) "character_id=? AND kind=?" else "kind=?"
-        val args = if (characterId != null) arrayOf(characterId, kind.toString()) else arrayOf(kind.toString())
-        readableDatabase.query("messages", null, sel, args, null, null, "id DESC", limit.toString()).use { c ->
-            while (c.moveToNext()) out.add(readMsg(c))
-        }
-        return out
-    }
-
-    @Synchronized
-    fun getMessagesWithLinks(characterId: String? = null, limit: Int = 200): List<ChatMsg> {
-        val out = mutableListOf<ChatMsg>()
-        val sel = if (characterId != null) {
-            "character_id=? AND (text LIKE '%http://%' OR text LIKE '%https://%')"
-        } else {
-            "text LIKE '%http://%' OR text LIKE '%https://%'"
-        }
-        val args = if (characterId != null) arrayOf(characterId) else null
-        readableDatabase.query("messages", null, sel, args, null, null, "id DESC", limit.toString()).use { c ->
-            while (c.moveToNext()) out.add(readMsg(c))
-        }
-        return out
-    }
-
-    @Synchronized
-    fun getMessagesInRange(startMs: Long, endMs: Long, characterId: String? = null): List<ChatMsg> {
-        val out = mutableListOf<ChatMsg>()
-        val sel = if (characterId != null) {
-            "character_id=? AND timestamp>=? AND timestamp<?"
-        } else {
-            "timestamp>=? AND timestamp<?"
-        }
-        val args = if (characterId != null) {
-            arrayOf(characterId, startMs.toString(), endMs.toString())
-        } else {
-            arrayOf(startMs.toString(), endMs.toString())
-        }
-        readableDatabase.query("messages", null, sel, args, null, null, "id ASC", "300").use { c ->
-            while (c.moveToNext()) out.add(readMsg(c))
-        }
-        return out
-    }
-
-    @Synchronized
-    fun getAllMessageTimestamps(characterId: String? = null): List<Long> {
-        val out = mutableListOf<Long>()
-        val sel = if (characterId != null) "character_id=?" else null
-        val args = if (characterId != null) arrayOf(characterId) else null
-        readableDatabase.query("messages", arrayOf("timestamp"), sel, args, null, null, null).use { c ->
-            while (c.moveToNext()) out.add(c.getLong(0))
-        }
-        return out
-    }
-
-    @Synchronized
-    fun deleteMessage(msgId: Long, characterId: String) {
-        writableDatabase.delete("messages", "id=?", arrayOf(msgId.toString()))
-        refreshLastMsg(characterId)
-        bump()
-    }
-
-    @Synchronized
-    fun clearMessages(characterId: String) {
-        getMessages(characterId, 5000).forEach { m ->
-            m.mediaPath?.let { p -> try { File(p).delete() } catch (_: Exception) {} }
-        }
-        writableDatabase.delete("messages", "character_id=?", arrayOf(characterId))
-        val cv = ContentValues().apply {
-            put("last_msg_preview", "")
-            put("last_msg_time", 0L)
-            put("unread", 0)
-            put("last_summarized_msg_id", 0L)
-        }
-        writableDatabase.update("characters", cv, "id=?", arrayOf(characterId))
-        bump()
-    }
-
-    private fun refreshLastMsg(characterId: String) {
-        readableDatabase.query("messages", null, "character_id=?", arrayOf(characterId), null, null, "id DESC", "1").use { c ->
-            val cv = ContentValues()
-            if (c.moveToFirst()) {
-                val m = readMsg(c)
-                cv.put("last_msg_preview", when (m.kind) {
-                    MsgKind.IMAGE -> "[图片]"
-                    MsgKind.VOICE -> "[语音]"
-                    MsgKind.FILE -> "[文件] ${m.text}"
-                    MsgKind.CALL -> "[语音通话]"
-                    MsgKind.MUSIC -> {
-                        val t = try { org.json.JSONObject(m.text).optString("title", "音乐") } catch (_: Exception) { "音乐" }
-                        "[音乐] $t"
-                    }
-                    else -> m.text.replace('\n', ' ')
-                })
-                cv.put("last_msg_time", m.timestamp)
-            } else {
-                cv.put("last_msg_preview", "")
-                cv.put("last_msg_time", 0L)
-            }
-            writableDatabase.update("characters", cv, "id=?", arrayOf(characterId))
-        }
-    }
-
-    private fun readMsg(c: Cursor) = ChatMsg(
-        id = c.getLong(c.getColumnIndexOrThrow("id")),
-        characterId = c.getString(c.getColumnIndexOrThrow("character_id")),
-        fromBot = c.getInt(c.getColumnIndexOrThrow("from_bot")) != 0,
-        kind = c.getInt(c.getColumnIndexOrThrow("kind")),
-        text = c.getString(c.getColumnIndexOrThrow("text")),
-        mediaPath = c.getString(c.getColumnIndexOrThrow("media_path")),
-        durationSec = c.getInt(c.getColumnIndexOrThrow("duration_sec")),
-        fileSize = c.getLong(c.getColumnIndexOrThrow("file_size")),
-        quoteText = c.getString(c.getColumnIndexOrThrow("quote_text")),
-        timestamp = c.getLong(c.getColumnIndexOrThrow("timestamp"))
-    )
+    @Synchronized fun insertMessage(msg: ChatMsg, incrementUnread: Boolean): ChatMsg = messageDao.insertMessage(msg, incrementUnread)
+    @Synchronized fun getMessages(characterId: String, limit: Int = 300): List<ChatMsg> = messageDao.getMessages(characterId, limit)
+    @Synchronized fun getMessagesAfter(characterId: String, afterId: Long): List<ChatMsg> = messageDao.getMessagesAfter(characterId, afterId)
+    @Synchronized fun searchMessages(keyword: String, characterId: String? = null): List<ChatMsg> = messageDao.searchMessages(keyword, characterId)
+    @Synchronized fun getMessagesByKind(kind: Int, characterId: String? = null, limit: Int = 200): List<ChatMsg> = messageDao.getMessagesByKind(kind, characterId, limit)
+    @Synchronized fun getMessagesWithLinks(characterId: String? = null, limit: Int = 200): List<ChatMsg> = messageDao.getMessagesWithLinks(characterId, limit)
+    @Synchronized fun getMessagesInRange(startMs: Long, endMs: Long, characterId: String? = null): List<ChatMsg> = messageDao.getMessagesInRange(startMs, endMs, characterId)
+    @Synchronized fun getAllMessageTimestamps(characterId: String? = null): List<Long> = messageDao.getAllMessageTimestamps(characterId)
+    @Synchronized fun deleteMessage(msgId: Long, characterId: String) = messageDao.deleteMessage(msgId, characterId)
+    @Synchronized fun clearMessages(characterId: String) = messageDao.clearMessages(characterId)
 
     // ---------- Memories & Favorites (delegated to MemoryDao) ----------
 
@@ -1021,117 +553,15 @@ class AppDatabase private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "loc
     @Synchronized fun getFavorites(): List<FavoriteItem> = memoryDao.getFavorites()
     @Synchronized fun deleteFavorite(id: Long) = memoryDao.deleteFavorite(id)
 
-    // ---------- PAD / Life Helpers ----------
-
-    @Synchronized
-    fun updatePadState(characterId: String, p: Float, a: Float, d: Float, updatedAt: Long = System.currentTimeMillis()) {
-        val cv = ContentValues().apply {
-            put("pad_p", p.coerceIn(-1f, 1f))
-            put("pad_a", a.coerceIn(-1f, 1f))
-            put("pad_d", d.coerceIn(-1f, 1f))
-            put("pad_updated_at", updatedAt)
-        }
-        writableDatabase.update("characters", cv, "id=?", arrayOf(characterId))
-        bump()
-    }
-
-    @Synchronized
-    fun recordProactiveSent(characterId: String, dateStr: String, nowMs: Long = System.currentTimeMillis()) {
-        val ch = getCharacter(characterId) ?: return
-        val nextCnt = if (ch.proactiveSentDate == dateStr) ch.proactiveSentToday + 1 else 1
-        val cv = ContentValues().apply {
-            put("proactive_sent_today", nextCnt)
-            put("proactive_sent_date", dateStr)
-            put("last_proactive_at", nowMs)
-        }
-        writableDatabase.update("characters", cv, "id=?", arrayOf(characterId))
-        bump()
-    }
-
-    // ---------- Schedules ----------
-
-    @Synchronized
-    fun getSchedules(characterId: String, dateStr: String): List<ScheduleSlot> {
-        val out = mutableListOf<ScheduleSlot>()
-        readableDatabase.query(
-            "schedules", null, "character_id=? AND date_str=?",
-            arrayOf(characterId, dateStr), null, null, "start_hour ASC"
-        ).use { c ->
-            while (c.moveToNext()) {
-                out.add(
-                    ScheduleSlot(
-                        id = c.getLong(c.getColumnIndexOrThrow("id")),
-                        characterId = c.getString(c.getColumnIndexOrThrow("character_id")),
-                        dateStr = c.getString(c.getColumnIndexOrThrow("date_str")),
-                        startHour = c.getInt(c.getColumnIndexOrThrow("start_hour")),
-                        endHour = c.getInt(c.getColumnIndexOrThrow("end_hour")),
-                        activity = c.getString(c.getColumnIndexOrThrow("activity")),
-                        availability = c.getString(c.getColumnIndexOrThrow("availability")),
-                        moodHint = c.getString(c.getColumnIndexOrThrow("mood_hint"))
-                    )
-                )
-            }
-        }
-        return out
-    }
-
-    @Synchronized
-    fun replaceSchedules(characterId: String, dateStr: String, slots: List<ScheduleSlot>) {
-        writableDatabase.delete("schedules", "character_id=? AND date_str=?", arrayOf(characterId, dateStr))
-        for (s in slots) {
-            val cv = ContentValues().apply {
-                put("character_id", characterId)
-                put("date_str", dateStr)
-                put("start_hour", s.startHour.coerceIn(0, 23))
-                put("end_hour", s.endHour.coerceIn(1, 24))
-                put("activity", s.activity)
-                put("availability", s.availability.ifBlank { ScheduleAvailability.FREE })
-                put("mood_hint", s.moodHint)
-            }
-            writableDatabase.insert("schedules", null, cv)
-        }
-        bump()
-    }
-
-    // ---------- Pending Delayed Replies ----------
+    // ---------- Schedules & Pending Replies (delegated to ScheduleDao) ----------
 
     data class PendingReply(val id: Long, val characterId: String, val triggerAt: Long, val reason: String)
 
-    @Synchronized
-    fun enqueuePendingReply(characterId: String, triggerAt: Long, reason: String) {
-        // 每个角色保留一条待回复任务（合并多次未回复消息，睡醒/忙完统一回复）
-        writableDatabase.delete("pending_replies", "character_id=?", arrayOf(characterId))
-        val cv = ContentValues().apply {
-            put("character_id", characterId)
-            put("trigger_at", triggerAt)
-            put("reason", reason)
-            put("created_at", System.currentTimeMillis())
-        }
-        writableDatabase.insert("pending_replies", null, cv)
-    }
-
-    @Synchronized
-    fun getDuePendingReplies(nowMs: Long = System.currentTimeMillis()): List<PendingReply> {
-        val out = mutableListOf<PendingReply>()
-        readableDatabase.query("pending_replies", null, "trigger_at<=?", arrayOf(nowMs.toString()), null, null, "trigger_at ASC").use { c ->
-            while (c.moveToNext()) {
-                out.add(
-                    PendingReply(
-                        id = c.getLong(c.getColumnIndexOrThrow("id")),
-                        characterId = c.getString(c.getColumnIndexOrThrow("character_id")),
-                        triggerAt = c.getLong(c.getColumnIndexOrThrow("trigger_at")),
-                        reason = c.getString(c.getColumnIndexOrThrow("reason"))
-                    )
-                )
-            }
-        }
-        return out
-    }
-
-    @Synchronized
-    fun clearPendingReply(characterId: String) {
-        writableDatabase.delete("pending_replies", "character_id=?", arrayOf(characterId))
-    }
+    @Synchronized fun getSchedules(characterId: String, dateStr: String): List<ScheduleSlot> = scheduleDao.getSchedules(characterId, dateStr)
+    @Synchronized fun replaceSchedules(characterId: String, dateStr: String, slots: List<ScheduleSlot>) = scheduleDao.replaceSchedules(characterId, dateStr, slots)
+    @Synchronized fun enqueuePendingReply(characterId: String, triggerAt: Long, reason: String) = scheduleDao.enqueuePendingReply(characterId, triggerAt, reason)
+    @Synchronized fun getDuePendingReplies(nowMs: Long = System.currentTimeMillis()): List<PendingReply> = scheduleDao.getDuePendingReplies(nowMs)
+    @Synchronized fun clearPendingReply(characterId: String) = scheduleDao.clearPendingReply(characterId)
 
     // ---------- Moments (delegated to MomentsDao) ----------
 

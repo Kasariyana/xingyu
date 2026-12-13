@@ -11,19 +11,22 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.aichat.local.R
 import com.aichat.local.data.AppDatabase
 import com.aichat.local.model.Character
 import com.aichat.local.util.AvatarHelper
 import com.aichat.local.util.TimeUtil
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ChatsFragment : Fragment() {
 
@@ -52,31 +55,27 @@ class ChatsFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        refresh()
+        viewLifecycleOwner.lifecycleScope.launch { refresh() }
     }
 
-    private fun refresh() {
+    private suspend fun refresh() {
         if (!isAdded) return
-        val list = AppDatabase.get(requireContext()).getChatListCharacters()
-        adapter.submit(list)
+        val ctx = context?.applicationContext ?: return
+        val list = withContext(Dispatchers.IO) {
+            AppDatabase.get(ctx).getChatListCharacters()
+        }
+        if (!isAdded) return
+        adapter.submitList(list)
         emptyView.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
     }
 
-    private inner class Adapter : RecyclerView.Adapter<VH>() {
-        private var items: List<Character> = emptyList()
-
-        fun submit(list: List<Character>) {
-            items = list
-            notifyDataSetChanged()
-        }
+    private inner class Adapter : ListAdapter<Character, VH>(CHAR_DIFF) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
             VH(LayoutInflater.from(parent.context).inflate(R.layout.item_conversation, parent, false))
 
-        override fun getItemCount() = items.size
-
         override fun onBindViewHolder(h: VH, pos: Int) {
-            val ch = items[pos]
+            val ch = getItem(pos)
             val ctx = h.itemView.context
             h.rowRoot.setBackgroundColor(
                 ContextCompat.getColor(ctx, if (ch.pinned) R.color.wx_pinned_bg else R.color.wx_surface)
@@ -118,22 +117,27 @@ class ChatsFragment : Fragment() {
             if (ch.muted) "取消免打扰" else "消息免打扰",
             "删除该聊天"
         )
-        AlertDialog.Builder(requireContext())
-            .setTitle(ch.name)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> db.setPinned(ch.id, !ch.pinned)
-                    1 -> db.setUnread(ch.id, if (ch.unread > 0) 0 else 1)
-                    2 -> db.setMuted(ch.id, !ch.muted)
-                    3 -> AlertDialog.Builder(requireContext())
-                        .setTitle("删除该聊天？")
-                        .setMessage("仅从最近聊天列表移除，不会删除角色卡，也不会删除历史聊天记录与记忆。")
-                        .setPositiveButton("删除") { _, _ -> db.removeFromChatList(ch.id) }
-                        .setNegativeButton("取消", null)
-                        .show()
+        ModernSheet.showActionMenu(
+            requireContext(),
+            title = ch.name,
+            items = options,
+            destructiveIndices = setOf(3)
+        ) { which ->
+            when (which) {
+                0 -> viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { db.setPinned(ch.id, !ch.pinned) }
+                1 -> viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { db.setUnread(ch.id, if (ch.unread > 0) 0 else 1) }
+                2 -> viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { db.setMuted(ch.id, !ch.muted) }
+                3 -> ModernSheet.showConfirm(
+                    requireContext(),
+                    title = "删除该聊天？",
+                    message = "仅从最近聊天列表移除，不会删除角色卡，也不会删除历史聊天记录与记忆。",
+                    positiveText = "删除",
+                    destructive = true
+                ) {
+                    viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { db.removeFromChatList(ch.id) }
                 }
             }
-            .show()
+        }
     }
 
     private class VH(v: View) : RecyclerView.ViewHolder(v) {
@@ -143,5 +147,12 @@ class ChatsFragment : Fragment() {
         val name: TextView = v.findViewById(R.id.name)
         val time: TextView = v.findViewById(R.id.time)
         val preview: TextView = v.findViewById(R.id.preview)
+    }
+
+    companion object {
+        private val CHAR_DIFF = object : DiffUtil.ItemCallback<Character>() {
+            override fun areItemsTheSame(oldItem: Character, newItem: Character) = oldItem.id == newItem.id
+            override fun areContentsTheSame(oldItem: Character, newItem: Character) = oldItem == newItem
+        }
     }
 }

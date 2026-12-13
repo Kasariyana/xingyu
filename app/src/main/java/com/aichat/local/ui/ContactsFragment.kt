@@ -12,19 +12,23 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.aichat.local.R
 import com.aichat.local.data.AppDatabase
 import com.aichat.local.model.Character
 import com.aichat.local.util.AvatarHelper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ContactsFragment : Fragment() {
 
     private sealed class Row {
-        data class StaticEntry(val iconRes: Int, val title: String, val onClick: () -> Unit) : Row()
+        data class StaticEntry(val iconRes: Int, val title: String) : Row()
         data class Section(val letter: String) : Row()
         data class CharRow(val ch: Character, val showDivider: Boolean) : Row()
         data class Footer(val text: String) : Row()
@@ -59,7 +63,7 @@ class ContactsFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        refresh()
+        viewLifecycleOwner.lifecycleScope.launch { refresh() }
     }
 
     private fun setupIndexBar() {
@@ -93,28 +97,31 @@ class ContactsFragment : Fragment() {
         }
     }
 
-    private fun refresh() {
+    private suspend fun refresh() {
         if (!isAdded) return
-        val chars = AppDatabase.get(requireContext()).getAllCharacters()
-        val rows = mutableListOf<Row>()
-        sectionPos.clear()
-
-        rows.clear()
-        rows.add(Row.StaticEntry(R.drawable.ic_contact_new_friend, "添加好友") {
-            startActivity(Intent(requireContext(), CharacterEditActivity::class.java))
-        })
-        val grouped = chars.groupBy { firstLetter(it.name) }
-        val sortedKeys = grouped.keys.sortedWith(compareBy<String> { it == "#" }.thenBy { it })
-        for (k in sortedKeys) {
-            sectionPos[k] = rows.size
-            rows.add(Row.Section(k))
-            val list = grouped[k]!!.sortedBy { it.name.lowercase() }
-            list.forEachIndexed { idx, ch ->
-                rows.add(Row.CharRow(ch, idx < list.lastIndex))
+        val ctx = context?.applicationContext ?: return
+        val (rows, newSectionPos) = withContext(Dispatchers.IO) {
+            val chars = AppDatabase.get(ctx).getAllCharacters()
+            val listRows = mutableListOf<Row>()
+            val secMap = mutableMapOf<String, Int>()
+            listRows.add(Row.StaticEntry(R.drawable.ic_contact_new_friend, "添加好友"))
+            val grouped = chars.groupBy { firstLetter(it.name) }
+            val sortedKeys = grouped.keys.sortedWith(compareBy<String> { it == "#" }.thenBy { it })
+            for (k in sortedKeys) {
+                secMap[k] = listRows.size
+                listRows.add(Row.Section(k))
+                val list = grouped[k]!!.sortedBy { it.name.lowercase() }
+                list.forEachIndexed { idx, ch ->
+                    listRows.add(Row.CharRow(ch, idx < list.lastIndex))
+                }
             }
+            listRows.add(Row.Footer("${chars.size} 位角色"))
+            listRows to secMap
         }
-        rows.add(Row.Footer("${chars.size} 位角色"))
-        adapter.submit(rows)
+        if (!isAdded) return
+        sectionPos.clear()
+        sectionPos.putAll(newSectionPos)
+        adapter.submitList(rows)
     }
 
     private fun firstLetter(name: String): String {
@@ -145,14 +152,9 @@ class ContactsFragment : Fragment() {
         }
     }
 
-    private inner class Adapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-        private var items: List<Row> = emptyList()
-        fun submit(list: List<Row>) {
-            items = list
-            notifyDataSetChanged()
-        }
+    private inner class Adapter : ListAdapter<Row, RecyclerView.ViewHolder>(ROW_DIFF) {
 
-        override fun getItemViewType(pos: Int) = when (items[pos]) {
+        override fun getItemViewType(pos: Int) = when (getItem(pos)) {
             is Row.StaticEntry -> 0
             is Row.Section -> 1
             is Row.CharRow -> 2
@@ -168,16 +170,16 @@ class ContactsFragment : Fragment() {
             }
         }
 
-        override fun getItemCount() = items.size
-
         override fun onBindViewHolder(h: RecyclerView.ViewHolder, pos: Int) {
-            when (val r = items[pos]) {
+            when (val r = getItem(pos)) {
                 is Row.StaticEntry -> {
                     val vh = h as EntryVH
                     vh.avatar.setImageResource(r.iconRes)
                     vh.name.text = r.title
                     vh.divider.visibility = View.VISIBLE
-                    vh.itemView.setOnClickListener { r.onClick() }
+                    vh.itemView.setOnClickListener {
+                        startActivity(Intent(requireContext(), CharacterEditActivity::class.java))
+                    }
                 }
                 is Row.Section -> {
                     (h as SecVH).title.text = r.letter
@@ -213,5 +215,19 @@ class ContactsFragment : Fragment() {
 
     private class FootVH(v: View) : RecyclerView.ViewHolder(v) {
         val text: TextView = v.findViewById(R.id.footerText)
+    }
+
+    companion object {
+        private val ROW_DIFF = object : DiffUtil.ItemCallback<Row>() {
+            override fun areItemsTheSame(oldItem: Row, newItem: Row): Boolean = when {
+                oldItem is Row.StaticEntry && newItem is Row.StaticEntry -> oldItem.title == newItem.title
+                oldItem is Row.Section && newItem is Row.Section -> oldItem.letter == newItem.letter
+                oldItem is Row.CharRow && newItem is Row.CharRow -> oldItem.ch.id == newItem.ch.id
+                oldItem is Row.Footer && newItem is Row.Footer -> true
+                else -> false
+            }
+
+            override fun areContentsTheSame(oldItem: Row, newItem: Row): Boolean = oldItem == newItem
+        }
     }
 }

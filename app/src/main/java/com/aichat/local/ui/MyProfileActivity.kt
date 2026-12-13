@@ -123,18 +123,13 @@ class MyProfileActivity : AppCompatActivity() {
             setPadding((20 * d).toInt(), (16 * d).toInt(), (20 * d).toInt(), (8 * d).toInt())
             addView(et)
         }
-        AlertDialog.Builder(this)
-            .setTitle("修改名字")
-            .setView(wrap)
-            .setPositiveButton("保存") { _, _ ->
-                val n = et.text.toString().trim()
-                if (n.isNotEmpty()) {
-                    Prefs.setMyName(n)
-                    refresh()
-                }
+        ModernSheet.showCustomView(this, title = "修改名字", contentView = wrap, positiveText = "保存") {
+            val n = et.text.toString().trim()
+            if (n.isNotEmpty()) {
+                Prefs.setMyName(n)
+                refresh()
             }
-            .setNegativeButton("取消", null)
-            .show()
+        }
     }
 
     private fun showEditBioDialog() {
@@ -150,14 +145,9 @@ class MyProfileActivity : AppCompatActivity() {
             setPadding((20 * d).toInt(), (16 * d).toInt(), (20 * d).toInt(), (8 * d).toInt())
             addView(et)
         }
-        AlertDialog.Builder(this)
-            .setTitle("个性签名")
-            .setView(wrap)
-            .setPositiveButton("保存") { _, _ ->
-                Prefs.setMyBio(et.text.toString().trim())
-                refresh()
-            }
-            .setNegativeButton("取消", null)
-            .show()
+        ModernSheet.showCustomView(this, title = "个性签名", contentView = wrap, positiveText = "保存") {
+            Prefs.setMyBio(et.text.toString().trim())
+            refresh()
+        }
     }
 }

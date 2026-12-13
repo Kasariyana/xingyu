@@ -249,7 +249,7 @@ class GeneralSettingsActivity : AppCompatActivity() {
             columnCount = 4
             setPadding((16 * d).toInt(), (18 * d).toInt(), (16 * d).toInt(), (12 * d).toInt())
         }
-        var dlg: AlertDialog? = null
+        var dlg: android.app.Dialog? = null
         val curKey = Prefs.accentColorKey()
         for (p in ThemeManager.allPalettes()) {
             val isCustom = p.key.startsWith("custom_")
@@ -289,29 +289,34 @@ class GeneralSettingsActivity : AppCompatActivity() {
             }
             if (isCustom) {
                 item.setOnLongClickListener {
-                    AlertDialog.Builder(this)
-                        .setTitle("删除自定义主题「${p.name}」？")
-                        .setPositiveButton("删除") { _, _ ->
-                            ThemeManager.deleteCustomPalette(p.key)
-                            refreshAccentPreview()
-                            ThemeManager.applyToActivity(this)
-                            dlg?.dismiss()
-                            showAccentPicker()
-                        }
-                        .setNegativeButton("取消", null)
-                        .show()
+                    ModernSheet.showConfirm(
+                        this,
+                        title = "删除自定义主题「${p.name}」？",
+                        message = "删除后将无法恢复该配色方案。",
+                        positiveText = "删除",
+                        destructive = true
+                    ) {
+                        ThemeManager.deleteCustomPalette(p.key)
+                        refreshAccentPreview()
+                        ThemeManager.applyToActivity(this)
+                        dlg?.dismiss()
+                        showAccentPicker()
+                    }
                     true
                 }
             }
             grid.addView(item)
         }
         sv.addView(grid)
-        dlg = AlertDialog.Builder(this)
-            .setTitle("选择全局主题颜色（长按自定义色可删除）")
-            .setView(sv)
-            .setPositiveButton("+ 自定义颜色") { _, _ -> showCustomColorPaletteDialog() }
-            .setNegativeButton("关闭", null)
-            .show()
+        dlg = ModernSheet.showCustomView(
+            this,
+            title = "选择全局主题颜色（长按自定义色可删除）",
+            contentView = sv,
+            positiveText = "+ 自定义颜色",
+            negativeText = "关闭"
+        ) {
+            showCustomColorPaletteDialog()
+        }
     }
 
     private fun showCustomColorPaletteDialog() {
@@ -368,20 +373,20 @@ class GeneralSettingsActivity : AppCompatActivity() {
         box.addView(previewRow)
         box.addView(etName)
 
-        AlertDialog.Builder(this)
-            .setTitle("自定义主题颜色")
-            .setView(box)
-            .setPositiveButton("保存并应用") { _, _ ->
-                val name = etName.text.toString().trim().ifEmpty {
-                    String.format("#%06X", 0xFFFFFF and pickedColor)
-                }
-                val saved = ThemeManager.addCustomPalette(name, pickedColor)
-                Prefs.setAccentColorKey(saved.key)
-                refreshAccentPreview()
-                ThemeManager.applyToActivity(this)
-                Toast.makeText(this, "已保存并应用主题：${saved.name}", Toast.LENGTH_SHORT).show()
+        ModernSheet.showCustomView(
+            this,
+            title = "自定义主题颜色",
+            contentView = box,
+            positiveText = "保存并应用"
+        ) {
+            val name = etName.text.toString().trim().ifEmpty {
+                String.format("#%06X", 0xFFFFFF and pickedColor)
             }
-            .setNegativeButton("取消", null)
-            .show()
+            val saved = ThemeManager.addCustomPalette(name, pickedColor)
+            Prefs.setAccentColorKey(saved.key)
+            refreshAccentPreview()
+            ThemeManager.applyToActivity(this)
+            Toast.makeText(this, "已保存并应用主题：${saved.name}", Toast.LENGTH_SHORT).show()
+        }
     }
 }

@@ -20,6 +20,9 @@ import com.aichat.local.data.Prefs
 import com.aichat.local.ui.OnboardingActivity
 import com.aichat.local.ui.ThemeManager
 import com.aichat.local.worker.LifeCycleWorker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 import java.io.File
 import java.lang.ref.WeakReference
@@ -251,6 +254,8 @@ class App : Application() {
             }
             return id
         }
+
+        val ioScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         fun isForeground(): Boolean = resumedCount > 0
     }

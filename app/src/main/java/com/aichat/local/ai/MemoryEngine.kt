@@ -13,6 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
@@ -43,6 +44,63 @@ data class SummarizeReport(
  */
 object MemoryEngine {
     private const val TAG = "MemoryEngine"
+    private const val PREFILTER_THRESHOLD = 400
+    private const val MAX_CACHED_CHARS = 8
+
+    private data class CachedMemories(
+        val dbVersion: Long,
+        val items: List<MemoryItem>
+    )
+
+    private val memoryCache = ConcurrentHashMap<String, CachedMemories>()
+
+    private fun getCachedMemories(db: AppDatabase, characterId: String): List<MemoryItem> {
+        val curVer = db.version.value
+        val hit = memoryCache[characterId]
+        if (hit != null && hit.dbVersion == curVer) return hit.items
+        val fresh = db.getMemories(characterId)
+        if (memoryCache.size >= MAX_CACHED_CHARS && !memoryCache.containsKey(characterId)) {
+            memoryCache.clear()
+        }
+        memoryCache[characterId] = CachedMemories(curVer, fresh)
+        return fresh
+    }
+
+    /**
+     * 当单角色长期记忆积累超过阈值（默认 400 条）时，先用低开销信号预筛候选池，
+     * 保留日期命中、关键词字符命中、高重要度与近期记忆，避免每轮全表扫描造成卡顿。
+     */
+    internal fun preFilterCandidates(
+        candidates: List<MemoryItem>,
+        targetDates: Set<String>,
+        queryCoreChars: Set<Char>,
+        nowMs: Long,
+        maxPool: Int = PREFILTER_THRESHOLD
+    ): List<MemoryItem> {
+        if (candidates.size <= maxPool) return candidates
+        val ninetyDaysMs = 90L * 24 * 3600 * 1000L
+        return candidates.sortedByDescending { item ->
+            var score = item.importance.coerceIn(1, 10) * 10
+            if (targetDates.isNotEmpty() && formatDateTag(item.createdAt) in targetDates) {
+                score += 1000
+            }
+            if ((nowMs - item.createdAt) in 0L..ninetyDaysMs) {
+                score += 40
+            }
+            if (queryCoreChars.isNotEmpty()) {
+                var hits = 0
+                val text = item.content + " " + item.keywords
+                for (c in queryCoreChars) {
+                    if (text.indexOf(c) >= 0) {
+                        hits++
+                        if (hits >= 6) break
+                    }
+                }
+                score += hits * 25
+            }
+            score
+        }.take(maxPool)
+    }
 
     private val STOP_CHARS = setOf(
         '的', '了', '是', '在', '我', '你', '他', '她', '它', '们', '这', '那',
@@ -169,13 +227,13 @@ object MemoryEngine {
             return MemoryRetrievalResult(emptyList(), emptyList())
         }
         val db = AppDatabase.get(ctx)
-        val all = db.getMemories(character.id)
+        val all = getCachedMemories(db, character.id)
         if (all.isEmpty()) return MemoryRetrievalResult(emptyList(), emptyList())
 
         val pinned = all.filter { it.pinned }
         val topK = character.memoryInjectCount.coerceAtLeast(0)
-        val candidates = all.filter { !it.pinned }
-        if (topK == 0 || candidates.isEmpty() || query.isBlank()) {
+        val rawCandidates = all.filter { !it.pinned }
+        if (topK == 0 || rawCandidates.isEmpty() || query.isBlank()) {
             return MemoryRetrievalResult(pinned, emptyList())
         }
 
@@ -190,6 +248,7 @@ object MemoryEngine {
 
         val queryTokens = extractNgrams(query)
         val queryCoreChars = coreCharSet(query)
+        val candidates = preFilterCandidates(rawCandidates, targetDates, queryCoreChars, now)
         val idfMap = buildIdfMap(candidates)
 
         // 1. 分别计算向量语义路与模糊词法/BM25 路原始得分

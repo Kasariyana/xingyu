@@ -75,24 +75,26 @@ class CharacterProfileActivity : AppCompatActivity() {
         findViewById<View>(R.id.rowExportTavern).setOnClickListener {
             val c = ch ?: return@setOnClickListener
             val safeName = c.name.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "character" }
-            AlertDialog.Builder(this)
-                .setTitle("导出酒馆角色卡")
-                .setItems(arrayOf("导出为 PNG 角色卡（含头像与 chara 数据）", "导出为 JSON 角色卡 (chara_card_v2)")) { _, w ->
-                    if (w == 0) exportPngLauncher.launch("$safeName.png")
-                    else exportJsonLauncher.launch("$safeName.json")
-                }
-                .show()
+            ModernSheet.showActionMenu(
+                this,
+                title = "导出酒馆角色卡",
+                items = arrayOf("导出为 PNG 角色卡（含头像与 chara 数据）", "导出为 JSON 角色卡 (chara_card_v2)")
+            ) { w ->
+                if (w == 0) exportPngLauncher.launch("$safeName.png")
+                else exportJsonLauncher.launch("$safeName.json")
+            }
         }
         findViewById<View>(R.id.rowClearChat).setOnClickListener {
-            AlertDialog.Builder(this)
-                .setTitle("清空聊天记录？")
-                .setMessage("仅删除对话消息，不会删除该角色的长期记忆。")
-                .setPositiveButton("清空") { _, _ ->
-                    db.clearMessages(charId)
-                    Toast.makeText(this, "已清空聊天记录", Toast.LENGTH_SHORT).show()
-                }
-                .setNegativeButton("取消", null)
-                .show()
+            ModernSheet.showConfirm(
+                this,
+                title = "清空聊天记录？",
+                message = "仅删除对话消息，不会删除该角色的长期记忆。",
+                positiveText = "清空",
+                destructive = true
+            ) {
+                db.clearMessages(charId)
+                Toast.makeText(this, "已清空聊天记录", Toast.LENGTH_SHORT).show()
+            }
         }
         findViewById<View>(R.id.btnSendMsg).setOnClickListener {
             startActivity(Intent(this, ChatActivity::class.java).putExtra("characterId", charId))
@@ -102,15 +104,16 @@ class CharacterProfileActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.btnDelete).setOnClickListener {
             val name = ch?.name ?: "该角色"
-            AlertDialog.Builder(this)
-                .setTitle("删除「$name」？")
-                .setMessage("将同时清空该角色的聊天记录与长期记忆。")
-                .setPositiveButton("删除") { _, _ ->
-                    db.deleteCharacter(charId)
-                    finish()
-                }
-                .setNegativeButton("取消", null)
-                .show()
+            ModernSheet.showConfirm(
+                this,
+                title = "删除「$name」？",
+                message = "将同时清空该角色的聊天记录与长期记忆。",
+                positiveText = "删除",
+                destructive = true
+            ) {
+                db.deleteCharacter(charId)
+                finish()
+            }
         }
     }
 

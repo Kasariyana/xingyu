@@ -89,27 +89,34 @@ class FavoritesActivity : AppCompatActivity() {
                 if (f.kind == MsgKind.IMAGE && !f.mediaPath.isNullOrBlank()) {
                     startActivity(Intent(this@FavoritesActivity, ImageViewerActivity::class.java).putExtra("path", f.mediaPath))
                 } else {
-                    AlertDialog.Builder(this@FavoritesActivity)
-                        .setTitle(f.senderName)
-                        .setItems(arrayOf("复制内容", "删除收藏")) { _, w ->
-                            if (w == 0) {
-                                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("fav", f.text))
-                                Toast.makeText(this@FavoritesActivity, "已复制", Toast.LENGTH_SHORT).show()
-                            } else {
-                                db.deleteFavorite(f.id)
-                                reload()
-                            }
+                    ModernSheet.showActionMenu(
+                        this@FavoritesActivity,
+                        title = f.senderName,
+                        items = arrayOf("复制内容", "删除收藏"),
+                        destructiveIndices = setOf(1)
+                    ) { w ->
+                        if (w == 0) {
+                            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("fav", f.text))
+                            Toast.makeText(this@FavoritesActivity, "已复制", Toast.LENGTH_SHORT).show()
+                        } else {
+                            db.deleteFavorite(f.id)
+                            reload()
                         }
-                        .show()
+                    }
                 }
             }
             h.itemView.setOnLongClickListener {
-                AlertDialog.Builder(this@FavoritesActivity)
-                    .setMessage("删除这条收藏？")
-                    .setPositiveButton("删除") { _, _ -> db.deleteFavorite(f.id); reload() }
-                    .setNegativeButton("取消", null)
-                    .show()
+                ModernSheet.showConfirm(
+                    this@FavoritesActivity,
+                    title = "删除收藏",
+                    message = "删除这条收藏？",
+                    positiveText = "删除",
+                    destructive = true
+                ) {
+                    db.deleteFavorite(f.id)
+                    reload()
+                }
                 true
             }
         }

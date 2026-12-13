@@ -56,10 +56,13 @@ object PadEngine {
 
     fun influenceLabel(level: Int): String = INFLUENCE_LABELS[level.coerceIn(0, 4)]
 
-    fun currentPad(ch: Character, nowMs: Long = System.currentTimeMillis()): PadState {
+    fun currentPad(ch: Character, nowMs: Long = System.currentTimeMillis()): PadState =
+        computeDecayedPad(ch, nowMs, Prefs.padDecayHours())
+
+    internal fun computeDecayedPad(ch: Character, nowMs: Long, halfLifeHours: Float): PadState {
         if (ch.padUpdatedAt <= 0L) return PadState(ch.padBaseP, ch.padBaseA, ch.padBaseD)
         val hours = ((nowMs - ch.padUpdatedAt).coerceAtLeast(0L)) / (3600.0 * 1000.0)
-        val halfLife = Prefs.padDecayHours().coerceAtLeast(0.5f).toDouble()
+        val halfLife = halfLifeHours.coerceAtLeast(0.5f).toDouble()
         val factor = exp(-ln(2.0) * hours / halfLife).toFloat().coerceIn(0f, 1f)
         val p = ch.padBaseP + (ch.padP - ch.padBaseP) * factor
         val a = ch.padBaseA + (ch.padA - ch.padBaseA) * factor
