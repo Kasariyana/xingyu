@@ -12,11 +12,16 @@ import org.json.JSONObject
  */
 object ConfigBackup {
 
-    fun exportJson(ctx: Context, includeCharacters: Boolean = true): String {
+    fun exportJson(
+        ctx: Context,
+        includeCharacters: Boolean = true,
+        includeApiKeys: Boolean = false
+    ): String {
         val db = AppDatabase.get(ctx)
         val root = JSONObject()
         root.put("app", "xingyu_local_ai_chat")
-        root.put("version", 1)
+        root.put("version", 2)
+        root.put("keys_masked", !includeApiKeys)
         root.put("exported_at", System.currentTimeMillis())
 
         val provArr = JSONArray()
@@ -31,7 +36,7 @@ object ConfigBackup {
                         .put("presetKey", p.presetKey)
                         .put("protocol", p.protocol)
                         .put("baseUrl", p.baseUrl)
-                        .put("apiKey", p.apiKey)
+                        .put("apiKey", if (includeApiKeys) p.apiKey else "")
                         .put("model", p.model)
                         .put("defaultVoice", p.defaultVoice)
                         .put("temperature", p.temperature.toDouble())
@@ -58,8 +63,9 @@ object ConfigBackup {
             .put("creatorAssistantProviderId", Prefs.creatorAssistantProviderId())
             .put("searchEngine", Prefs.searchEngine())
             .put("searxngUrl", Prefs.searxngUrl())
+            .put("searxngApiKey", if (includeApiKeys) Prefs.searxngApiKey() else "")
             .put("tavilyBaseUrl", Prefs.tavilyBaseUrl())
-            .put("tavilyApiKey", Prefs.tavilyApiKey())
+            .put("tavilyApiKey", if (includeApiKeys) Prefs.tavilyApiKey() else "")
             .put("searchMaxResults", Prefs.searchMaxResults())
             .put("searchSummaryProviderId", Prefs.searchSummaryProviderId())
             .put("dndEnabled", Prefs.dndEnabled())
@@ -68,6 +74,8 @@ object ConfigBackup {
             .put("padDecayHours", Prefs.padDecayHours().toDouble())
             .put("padMaxStep", Prefs.padMaxStep().toDouble())
             .put("lifeEngineProviderId", Prefs.lifeEngineProviderId())
+            .put("scheduleProviderId", Prefs.scheduleProviderId())
+            .put("proactiveProviderId", Prefs.proactiveProviderId())
             .put("asrMode", Prefs.asrMode())
             .put("asrModelUrl", Prefs.asrModelUrl())
             .put("bargeInThreshold", Prefs.bargeInThreshold())
@@ -177,14 +185,17 @@ object ConfigBackup {
             if (provArr != null) {
                 for (i in 0 until provArr.length()) {
                     val o = provArr.optJSONObject(i) ?: continue
+                    val pid = o.optString("id").ifBlank { ProviderConfig.newId() }
+                    val importedKey = o.optString("apiKey", "")
+                    val effectiveKey = if (importedKey.isNotBlank()) importedKey else (db.getProvider(pid)?.apiKey ?: "")
                     val p = ProviderConfig(
-                        id = o.optString("id").ifBlank { ProviderConfig.newId() },
+                        id = pid,
                         kind = o.optString("kind", ProviderKind.LLM),
                         name = o.optString("name", "导入配置"),
                         presetKey = o.optString("presetKey", "custom"),
                         protocol = o.optString("protocol", ""),
                         baseUrl = o.optString("baseUrl", ""),
-                        apiKey = o.optString("apiKey", ""),
+                        apiKey = effectiveKey,
                         model = o.optString("model", ""),
                         defaultVoice = o.optString("defaultVoice", ""),
                         temperature = o.optDouble("temperature", 0.7).toFloat(),
@@ -212,8 +223,15 @@ object ConfigBackup {
                 if (o.has("creatorAssistantProviderId")) Prefs.setCreatorAssistantProviderId(o.optString("creatorAssistantProviderId", ""))
                 if (o.has("searchEngine")) Prefs.setSearchEngine(o.optString("searchEngine", "tavily"))
                 if (o.has("searxngUrl")) Prefs.setSearxngUrl(o.optString("searxngUrl", ""))
+                if (o.has("searxngApiKey")) {
+                    val k = o.optString("searxngApiKey", "")
+                    if (k.isNotBlank()) Prefs.setSearxngApiKey(k)
+                }
                 if (o.has("tavilyBaseUrl")) Prefs.setTavilyBaseUrl(o.optString("tavilyBaseUrl", "https://api.tavily.com/search"))
-                if (o.has("tavilyApiKey")) Prefs.setTavilyApiKey(o.optString("tavilyApiKey", ""))
+                if (o.has("tavilyApiKey")) {
+                    val k = o.optString("tavilyApiKey", "")
+                    if (k.isNotBlank()) Prefs.setTavilyApiKey(k)
+                }
                 if (o.has("searchMaxResults")) Prefs.setSearchMaxResults(o.optInt("searchMaxResults", 5))
                 if (o.has("searchSummaryProviderId")) Prefs.setSearchSummaryProviderId(o.optString("searchSummaryProviderId", ""))
                 if (o.has("dndEnabled")) Prefs.setDndEnabled(o.optBoolean("dndEnabled", true))
@@ -222,6 +240,8 @@ object ConfigBackup {
                 if (o.has("padDecayHours")) Prefs.setPadDecayHours(o.optDouble("padDecayHours", 6.0).toFloat())
                 if (o.has("padMaxStep")) Prefs.setPadMaxStep(o.optDouble("padMaxStep", 0.25).toFloat())
                 if (o.has("lifeEngineProviderId")) Prefs.setLifeEngineProviderId(o.optString("lifeEngineProviderId", ""))
+                if (o.has("scheduleProviderId")) Prefs.setScheduleProviderId(o.optString("scheduleProviderId", ""))
+                if (o.has("proactiveProviderId")) Prefs.setProactiveProviderId(o.optString("proactiveProviderId", ""))
                 if (o.has("asrMode")) Prefs.setAsrMode(o.optInt("asrMode", 0))
                 if (o.has("asrModelUrl")) Prefs.setAsrModelUrl(o.optString("asrModelUrl", Prefs.asrModelUrl()))
                 if (o.has("bargeInThreshold")) Prefs.setBargeInThreshold(o.optInt("bargeInThreshold", 1650))

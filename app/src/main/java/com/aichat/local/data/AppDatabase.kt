@@ -18,6 +18,7 @@ import com.aichat.local.model.ScheduleAvailability
 import com.aichat.local.model.ScheduleSlot
 import com.aichat.local.model.SkillItem
 import com.aichat.local.model.TodoItem
+import com.aichat.local.util.AppLogger
 import org.json.JSONArray
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,7 +44,9 @@ class AppDatabase private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "loc
         super.onConfigure(db)
         try {
             db.enableWriteAheadLogging()
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            AppLogger.w("AppDatabase", "enableWriteAheadLogging failed: ${e.message}")
+        }
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -246,160 +249,167 @@ class AppDatabase private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "loc
         createUsageTable(db)
     }
 
+    private fun execMigrationAlter(db: SQLiteDatabase, sql: String) {
+        try {
+            db.execSQL(sql)
+        } catch (e: Exception) {
+            val msg = e.message.orEmpty()
+            if (!msg.contains("duplicate column", ignoreCase = true)) {
+                com.aichat.local.util.AppLogger.w("AppDatabase", "Migration SQL skipped ($sql): $msg")
+            }
+        }
+    }
+
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 2) {
-            val alters = listOf(
-                "ALTER TABLE characters ADD COLUMN reply_rules TEXT NOT NULL DEFAULT ''",
-                "ALTER TABLE characters ADD COLUMN example_dialogue TEXT NOT NULL DEFAULT ''",
-                "ALTER TABLE characters ADD COLUMN split_bubbles INTEGER NOT NULL DEFAULT 0",
-                "ALTER TABLE characters ADD COLUMN split_rule TEXT NOT NULL DEFAULT ''",
-                "ALTER TABLE characters ADD COLUMN stream_segment INTEGER NOT NULL DEFAULT 0"
-            )
-            for (sql in alters) {
-                try { db.execSQL(sql) } catch (_: Exception) {}
+        com.aichat.local.util.AppLogger.i("AppDatabase", "Upgrading DB v$oldVersion -> v$newVersion")
+        db.beginTransaction()
+        try {
+            if (oldVersion < 2) {
+                val alters = listOf(
+                    "ALTER TABLE characters ADD COLUMN reply_rules TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE characters ADD COLUMN example_dialogue TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE characters ADD COLUMN split_bubbles INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE characters ADD COLUMN split_rule TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE characters ADD COLUMN stream_segment INTEGER NOT NULL DEFAULT 0"
+                )
+                for (sql in alters) execMigrationAlter(db, sql)
             }
-        }
-        if (oldVersion < 3) {
-            val alters3 = listOf(
-                "ALTER TABLE characters ADD COLUMN image_gen_enabled INTEGER NOT NULL DEFAULT 0",
-                "ALTER TABLE characters ADD COLUMN image_gen_freq INTEGER NOT NULL DEFAULT 1",
-                "ALTER TABLE characters ADD COLUMN web_search_enabled INTEGER NOT NULL DEFAULT 0"
-            )
-            for (sql in alters3) {
-                try { db.execSQL(sql) } catch (_: Exception) {}
+            if (oldVersion < 3) {
+                val alters3 = listOf(
+                    "ALTER TABLE characters ADD COLUMN image_gen_enabled INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE characters ADD COLUMN image_gen_freq INTEGER NOT NULL DEFAULT 1",
+                    "ALTER TABLE characters ADD COLUMN web_search_enabled INTEGER NOT NULL DEFAULT 0"
+                )
+                for (sql in alters3) execMigrationAlter(db, sql)
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS favorites (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        character_id TEXT NOT NULL,
+                        character_name TEXT NOT NULL,
+                        sender_name TEXT NOT NULL,
+                        kind INTEGER NOT NULL DEFAULT 0,
+                        text TEXT NOT NULL DEFAULT '',
+                        media_path TEXT,
+                        created_at INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
             }
-            db.execSQL(
-                """
-                CREATE TABLE IF NOT EXISTS favorites (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    character_id TEXT NOT NULL,
-                    character_name TEXT NOT NULL,
-                    sender_name TEXT NOT NULL,
-                    kind INTEGER NOT NULL DEFAULT 0,
-                    text TEXT NOT NULL DEFAULT '',
-                    media_path TEXT,
-                    created_at INTEGER NOT NULL
+            if (oldVersion < 4) {
+                val alters4 = listOf(
+                    "ALTER TABLE characters ADD COLUMN appearance TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE characters ADD COLUMN pad_enabled INTEGER NOT NULL DEFAULT 1",
+                    "ALTER TABLE characters ADD COLUMN pad_p REAL NOT NULL DEFAULT 0.2",
+                    "ALTER TABLE characters ADD COLUMN pad_a REAL NOT NULL DEFAULT 0.0",
+                    "ALTER TABLE characters ADD COLUMN pad_d REAL NOT NULL DEFAULT 0.0",
+                    "ALTER TABLE characters ADD COLUMN pad_base_p REAL NOT NULL DEFAULT 0.2",
+                    "ALTER TABLE characters ADD COLUMN pad_base_a REAL NOT NULL DEFAULT 0.0",
+                    "ALTER TABLE characters ADD COLUMN pad_base_d REAL NOT NULL DEFAULT 0.0",
+                    "ALTER TABLE characters ADD COLUMN pad_updated_at INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE characters ADD COLUMN schedule_enabled INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE characters ADD COLUMN delay_reply_enabled INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE characters ADD COLUMN busy_delay_min_sec INTEGER NOT NULL DEFAULT 30",
+                    "ALTER TABLE characters ADD COLUMN busy_delay_max_sec INTEGER NOT NULL DEFAULT 180",
+                    "ALTER TABLE characters ADD COLUMN wake_up_on_poke INTEGER NOT NULL DEFAULT 1",
+                    "ALTER TABLE characters ADD COLUMN proactive_enabled INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE characters ADD COLUMN proactive_level INTEGER NOT NULL DEFAULT 1",
+                    "ALTER TABLE characters ADD COLUMN proactive_cooldown_min INTEGER NOT NULL DEFAULT 180",
+                    "ALTER TABLE characters ADD COLUMN proactive_daily_limit INTEGER NOT NULL DEFAULT 3",
+                    "ALTER TABLE characters ADD COLUMN proactive_sent_today INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE characters ADD COLUMN proactive_sent_date TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE characters ADD COLUMN last_proactive_at INTEGER NOT NULL DEFAULT 0"
                 )
-                """.trimIndent()
-            )
-        }
-        if (oldVersion < 4) {
-            val alters4 = listOf(
-                "ALTER TABLE characters ADD COLUMN appearance TEXT NOT NULL DEFAULT ''",
-                "ALTER TABLE characters ADD COLUMN pad_enabled INTEGER NOT NULL DEFAULT 1",
-                "ALTER TABLE characters ADD COLUMN pad_p REAL NOT NULL DEFAULT 0.2",
-                "ALTER TABLE characters ADD COLUMN pad_a REAL NOT NULL DEFAULT 0.0",
-                "ALTER TABLE characters ADD COLUMN pad_d REAL NOT NULL DEFAULT 0.0",
-                "ALTER TABLE characters ADD COLUMN pad_base_p REAL NOT NULL DEFAULT 0.2",
-                "ALTER TABLE characters ADD COLUMN pad_base_a REAL NOT NULL DEFAULT 0.0",
-                "ALTER TABLE characters ADD COLUMN pad_base_d REAL NOT NULL DEFAULT 0.0",
-                "ALTER TABLE characters ADD COLUMN pad_updated_at INTEGER NOT NULL DEFAULT 0",
-                "ALTER TABLE characters ADD COLUMN schedule_enabled INTEGER NOT NULL DEFAULT 0",
-                "ALTER TABLE characters ADD COLUMN delay_reply_enabled INTEGER NOT NULL DEFAULT 0",
-                "ALTER TABLE characters ADD COLUMN busy_delay_min_sec INTEGER NOT NULL DEFAULT 30",
-                "ALTER TABLE characters ADD COLUMN busy_delay_max_sec INTEGER NOT NULL DEFAULT 180",
-                "ALTER TABLE characters ADD COLUMN wake_up_on_poke INTEGER NOT NULL DEFAULT 1",
-                "ALTER TABLE characters ADD COLUMN proactive_enabled INTEGER NOT NULL DEFAULT 0",
-                "ALTER TABLE characters ADD COLUMN proactive_level INTEGER NOT NULL DEFAULT 1",
-                "ALTER TABLE characters ADD COLUMN proactive_cooldown_min INTEGER NOT NULL DEFAULT 180",
-                "ALTER TABLE characters ADD COLUMN proactive_daily_limit INTEGER NOT NULL DEFAULT 3",
-                "ALTER TABLE characters ADD COLUMN proactive_sent_today INTEGER NOT NULL DEFAULT 0",
-                "ALTER TABLE characters ADD COLUMN proactive_sent_date TEXT NOT NULL DEFAULT ''",
-                "ALTER TABLE characters ADD COLUMN last_proactive_at INTEGER NOT NULL DEFAULT 0"
-            )
-            for (sql in alters4) {
-                try { db.execSQL(sql) } catch (_: Exception) {}
+                for (sql in alters4) execMigrationAlter(db, sql)
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS schedules (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        character_id TEXT NOT NULL,
+                        date_str TEXT NOT NULL,
+                        start_hour INTEGER NOT NULL,
+                        end_hour INTEGER NOT NULL,
+                        activity TEXT NOT NULL,
+                        availability TEXT NOT NULL DEFAULT 'FREE',
+                        mood_hint TEXT NOT NULL DEFAULT ''
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_sched_char_date ON schedules(character_id, date_str)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS pending_replies (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        character_id TEXT NOT NULL,
+                        trigger_at INTEGER NOT NULL,
+                        reason TEXT NOT NULL DEFAULT '',
+                        created_at INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
             }
-            db.execSQL(
-                """
-                CREATE TABLE IF NOT EXISTS schedules (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    character_id TEXT NOT NULL,
-                    date_str TEXT NOT NULL,
-                    start_hour INTEGER NOT NULL,
-                    end_hour INTEGER NOT NULL,
-                    activity TEXT NOT NULL,
-                    availability TEXT NOT NULL DEFAULT 'FREE',
-                    mood_hint TEXT NOT NULL DEFAULT ''
-                )
-                """.trimIndent()
-            )
-            db.execSQL("CREATE INDEX IF NOT EXISTS idx_sched_char_date ON schedules(character_id, date_str)")
-            db.execSQL(
-                """
-                CREATE TABLE IF NOT EXISTS pending_replies (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    character_id TEXT NOT NULL,
-                    trigger_at INTEGER NOT NULL,
-                    reason TEXT NOT NULL DEFAULT '',
-                    created_at INTEGER NOT NULL
-                )
-                """.trimIndent()
-            )
-        }
-        if (oldVersion < 5) {
-            try {
-                db.execSQL("ALTER TABLE characters ADD COLUMN in_chat_list INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("UPDATE characters SET in_chat_list = 1 WHERE last_msg_time > 0")
-            } catch (_: Exception) {}
-        }
-        if (oldVersion < 6) {
-            val alters6 = listOf(
-                "ALTER TABLE characters ADD COLUMN moments_enabled INTEGER NOT NULL DEFAULT 0",
-                "ALTER TABLE characters ADD COLUMN moments_with_image INTEGER NOT NULL DEFAULT 1",
-                "ALTER TABLE characters ADD COLUMN moments_cooldown_min INTEGER NOT NULL DEFAULT 240",
-                "ALTER TABLE characters ADD COLUMN moments_daily_limit INTEGER NOT NULL DEFAULT 2",
-                "ALTER TABLE characters ADD COLUMN moments_sent_today INTEGER NOT NULL DEFAULT 0",
-                "ALTER TABLE characters ADD COLUMN moments_sent_date TEXT NOT NULL DEFAULT ''",
-                "ALTER TABLE characters ADD COLUMN last_moment_at INTEGER NOT NULL DEFAULT 0"
-            )
-            for (sql in alters6) {
-                try { db.execSQL(sql) } catch (_: Exception) {}
+            if (oldVersion < 5) {
+                execMigrationAlter(db, "ALTER TABLE characters ADD COLUMN in_chat_list INTEGER NOT NULL DEFAULT 0")
+                execMigrationAlter(db, "UPDATE characters SET in_chat_list = 1 WHERE last_msg_time > 0")
             }
-            db.execSQL(
-                """
-                CREATE TABLE IF NOT EXISTS moments (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    author_id TEXT NOT NULL,
-                    author_name TEXT NOT NULL,
-                    author_avatar TEXT,
-                    text TEXT NOT NULL DEFAULT '',
-                    image_path TEXT,
-                    likes_json TEXT NOT NULL DEFAULT '[]',
-                    created_at INTEGER NOT NULL
+            if (oldVersion < 6) {
+                val alters6 = listOf(
+                    "ALTER TABLE characters ADD COLUMN moments_enabled INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE characters ADD COLUMN moments_with_image INTEGER NOT NULL DEFAULT 1",
+                    "ALTER TABLE characters ADD COLUMN moments_cooldown_min INTEGER NOT NULL DEFAULT 240",
+                    "ALTER TABLE characters ADD COLUMN moments_daily_limit INTEGER NOT NULL DEFAULT 2",
+                    "ALTER TABLE characters ADD COLUMN moments_sent_today INTEGER NOT NULL DEFAULT 0",
+                    "ALTER TABLE characters ADD COLUMN moments_sent_date TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE characters ADD COLUMN last_moment_at INTEGER NOT NULL DEFAULT 0"
                 )
-                """.trimIndent()
-            )
-            db.execSQL(
-                """
-                CREATE TABLE IF NOT EXISTS moment_comments (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    moment_id INTEGER NOT NULL,
-                    author_id TEXT NOT NULL,
-                    author_name TEXT NOT NULL,
-                    reply_to_name TEXT,
-                    text TEXT NOT NULL,
-                    created_at INTEGER NOT NULL
+                for (sql in alters6) execMigrationAlter(db, sql)
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS moments (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        author_id TEXT NOT NULL,
+                        author_name TEXT NOT NULL,
+                        author_avatar TEXT,
+                        text TEXT NOT NULL DEFAULT '',
+                        image_path TEXT,
+                        likes_json TEXT NOT NULL DEFAULT '[]',
+                        created_at INTEGER NOT NULL
+                    )
+                    """.trimIndent()
                 )
-                """.trimIndent()
-            )
-            db.execSQL("CREATE INDEX IF NOT EXISTS idx_mcomment_mid ON moment_comments(moment_id, id)")
-        }
-        if (oldVersion < 7) {
-            try {
-                db.execSQL("ALTER TABLE providers ADD COLUMN models_json TEXT NOT NULL DEFAULT ''")
-            } catch (_: Exception) {}
-        }
-        if (oldVersion < 8) {
-            createSkillTables(db)
-        }
-        if (oldVersion < 9) {
-            try {
-                db.execSQL("ALTER TABLE characters ADD COLUMN tts_auto_freq INTEGER NOT NULL DEFAULT 1")
-            } catch (_: Exception) {}
-        }
-        if (oldVersion < 10) {
-            createUsageTable(db)
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS moment_comments (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        moment_id INTEGER NOT NULL,
+                        author_id TEXT NOT NULL,
+                        author_name TEXT NOT NULL,
+                        reply_to_name TEXT,
+                        text TEXT NOT NULL,
+                        created_at INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_mcomment_mid ON moment_comments(moment_id, id)")
+            }
+            if (oldVersion < 7) {
+                execMigrationAlter(db, "ALTER TABLE providers ADD COLUMN models_json TEXT NOT NULL DEFAULT ''")
+            }
+            if (oldVersion < 8) {
+                createSkillTables(db)
+            }
+            if (oldVersion < 9) {
+                execMigrationAlter(db, "ALTER TABLE characters ADD COLUMN tts_auto_freq INTEGER NOT NULL DEFAULT 1")
+            }
+            if (oldVersion < 10) {
+                createUsageTable(db)
+            }
+            db.setTransactionSuccessful()
+        } catch (e: Exception) {
+            com.aichat.local.util.AppLogger.e("AppDatabase", "DB upgrade v$oldVersion -> v$newVersion failed", e)
+            throw e
+        } finally {
+            db.endTransaction()
         }
     }
 

@@ -56,6 +56,22 @@ class SearchConfigActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
         findViewById<View>(R.id.btnSave).setOnClickListener {
+            val checkUrl = if (engine == "searxng") etSearxngUrl.text.toString() else etTavilyUrl.text.toString()
+            val checkKey = if (engine == "searxng") etSearxngKey.text.toString() else etTavilyKey.text.toString()
+            if (checkKey.isNotBlank() && com.aichat.local.util.KeyVault.isPublicCleartextHttp(checkUrl)) {
+                ModernSheet.showConfirm(
+                    this,
+                    title = "明文 HTTP 安全提醒",
+                    message = "当前搜索接口为公网明文 http:// 且填写了 API Key，建议改用 https://，确定仍要保存吗？",
+                    positiveText = "仍要保存",
+                    negativeText = "返回修改"
+                ) {
+                    applyToPrefs()
+                    Toast.makeText(this, "已保存联网搜索配置", Toast.LENGTH_SHORT).show()
+                    finish()
+                }
+                return@setOnClickListener
+            }
             applyToPrefs()
             Toast.makeText(this, "已保存联网搜索配置", Toast.LENGTH_SHORT).show()
             finish()

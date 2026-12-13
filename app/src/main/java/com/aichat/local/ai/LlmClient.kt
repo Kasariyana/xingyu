@@ -187,7 +187,9 @@ object LlmClient {
                             full.append(delta)
                             onDelta(delta)
                         }
-                    } catch (_: Exception) {}
+                    } catch (e: Exception) {
+                        AppLogger.d("LLM", "Skipped malformed SSE chunk: ${e.message}")
+                    }
                 }
                 val out = full.toString().trim()
                 val costMs = System.currentTimeMillis() - startMs

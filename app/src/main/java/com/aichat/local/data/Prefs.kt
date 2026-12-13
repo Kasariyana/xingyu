@@ -145,14 +145,14 @@ object Prefs {
     fun searxngUrl(): String = sp.getString("searxng_url", "") ?: ""
     fun setSearxngUrl(v: String) = sp.edit().putString("searxng_url", v.trim()).apply()
 
-    fun searxngApiKey(): String = sp.getString("searxng_key", "") ?: ""
-    fun setSearxngApiKey(v: String) = sp.edit().putString("searxng_key", v.trim()).apply()
+    fun searxngApiKey(): String = com.aichat.local.util.KeyVault.decrypt(sp.getString("searxng_key", "") ?: "")
+    fun setSearxngApiKey(v: String) = sp.edit().putString("searxng_key", com.aichat.local.util.KeyVault.encrypt(v.trim())).apply()
 
     fun tavilyBaseUrl(): String = sp.getString("tavily_url", "https://api.tavily.com/search") ?: "https://api.tavily.com/search"
     fun setTavilyBaseUrl(v: String) = sp.edit().putString("tavily_url", v.trim().ifBlank { "https://api.tavily.com/search" }).apply()
 
-    fun tavilyApiKey(): String = sp.getString("tavily_key", "") ?: ""
-    fun setTavilyApiKey(v: String) = sp.edit().putString("tavily_key", v.trim()).apply()
+    fun tavilyApiKey(): String = com.aichat.local.util.KeyVault.decrypt(sp.getString("tavily_key", "") ?: "")
+    fun setTavilyApiKey(v: String) = sp.edit().putString("tavily_key", com.aichat.local.util.KeyVault.encrypt(v.trim())).apply()
 
     /** 解析多个 Tavily Key（支持换行、逗号、分号分隔）用于轮询与自动容错切换 */
     fun tavilyApiKeysList(): List<String> = tavilyApiKey()

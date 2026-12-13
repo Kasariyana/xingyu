@@ -584,6 +584,20 @@ class ProviderEditActivity : AppCompatActivity() {
             etModel.error = "请填写模型名称"
             return
         }
+        if (cfg.apiKey.isNotBlank() && com.aichat.local.util.KeyVault.isPublicCleartextHttp(cfg.baseUrl)) {
+            ModernSheet.showConfirm(
+                this,
+                title = "明文 HTTP 安全提醒",
+                message = "当前接口地址为公网明文 http:// 且已填写 API Key，密钥与对话内容在传输中未加密。建议改用 https://，确定仍要保存吗？",
+                positiveText = "仍要保存",
+                negativeText = "返回修改"
+            ) { commitSave(cfg) }
+            return
+        }
+        commitSave(cfg)
+    }
+
+    private fun commitSave(cfg: ProviderConfig) {
         val prevEmb = if (kind == ProviderKind.EMBEDDING) AppDatabase.get(this).getDefaultProvider(ProviderKind.EMBEDDING) else null
         AppDatabase.get(this).upsertProvider(cfg)
         if (kind == ProviderKind.EMBEDDING && prevEmb != null && (prevEmb.id != cfg.id || prevEmb.model != cfg.model)) {

@@ -74,7 +74,7 @@ class ProviderDao(private val db: AppDatabase) {
             put("preset_key", p.presetKey)
             put("protocol", p.protocol)
             put("base_url", p.baseUrl)
-            put("api_key", p.apiKey)
+            put("api_key", com.aichat.local.util.KeyVault.encrypt(p.apiKey))
             put("model", p.model)
             put("default_voice", p.defaultVoice)
             put("temperature", p.temperature)
@@ -105,7 +105,7 @@ class ProviderDao(private val db: AppDatabase) {
         presetKey = c.getString(c.getColumnIndexOrThrow("preset_key")),
         protocol = c.getString(c.getColumnIndexOrThrow("protocol")),
         baseUrl = c.getString(c.getColumnIndexOrThrow("base_url")),
-        apiKey = c.getString(c.getColumnIndexOrThrow("api_key")),
+        apiKey = com.aichat.local.util.KeyVault.decrypt(c.getString(c.getColumnIndexOrThrow("api_key"))),
         model = c.getString(c.getColumnIndexOrThrow("model")),
         defaultVoice = c.getString(c.getColumnIndexOrThrow("default_voice")),
         temperature = c.getFloat(c.getColumnIndexOrThrow("temperature")),

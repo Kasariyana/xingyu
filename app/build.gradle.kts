@@ -24,10 +24,17 @@ android {
 
     signingConfigs {
         create("release") {
+            val isReleaseTask = gradle.startParameter.taskNames.any {
+                it.contains("Release", ignoreCase = true)
+            }
+            val storePass = System.getenv("XY_STORE_PASS").orEmpty()
+            if (isReleaseTask && storePass.isBlank()) {
+                throw GradleException("构建 Release APK 需要设置环境变量 XY_STORE_PASS（及可选 XY_KEY_PASS）以解锁签名证书。")
+            }
             storeFile = file("../xingyu-release.jks")
-            storePassword = System.getenv("XY_STORE_PASS") ?: ""
+            storePassword = storePass
             keyAlias = "xingyu"
-            keyPassword = System.getenv("XY_KEY_PASS") ?: System.getenv("XY_STORE_PASS") ?: ""
+            keyPassword = System.getenv("XY_KEY_PASS")?.takeIf { it.isNotBlank() } ?: storePass
         }
     }
 

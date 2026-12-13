@@ -18,6 +18,7 @@ import com.aichat.local.model.ProviderKind
 import com.aichat.local.model.ScheduleAvailability
 import com.aichat.local.model.ScheduleSlot
 import com.aichat.local.ui.ChatActivity
+import com.aichat.local.util.AppLogger
 import com.aichat.local.util.TimeUtil
 import com.aichat.local.voice.TtsRouter
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -835,6 +836,8 @@ object ChatEngine {
             }
             val notifId = 3000 + (ch.id.hashCode() and 0xFFFF)
             nm.notify(notifId, builder.build())
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            AppLogger.w("ChatEngine", "Notification post failed: ${e.message}")
+        }
     }
 }

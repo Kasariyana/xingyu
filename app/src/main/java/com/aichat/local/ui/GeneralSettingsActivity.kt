@@ -27,6 +27,7 @@ class GeneralSettingsActivity : AppCompatActivity() {
 
     private val themeNames = arrayOf("跟随系统", "浅色模式", "深色模式")
     private var exportIncludeChars = true
+    private var exportIncludeApiKeys = false
 
     private val ringtoneLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == android.app.Activity.RESULT_OK) {
@@ -55,7 +56,7 @@ class GeneralSettingsActivity : AppCompatActivity() {
     private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri == null) return@registerForActivityResult
         try {
-            val json = ConfigBackup.exportJson(this, exportIncludeChars)
+            val json = ConfigBackup.exportJson(this, exportIncludeChars, exportIncludeApiKeys)
             contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
             Toast.makeText(this, "配置文件已导出", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
@@ -195,10 +196,19 @@ class GeneralSettingsActivity : AppCompatActivity() {
             ModernSheet.showActionMenu(
                 this,
                 "导出配置文件",
-                arrayOf("导出全部（供应商 + 策略 + 角色卡）", "仅导出供应商与全局策略")
+                arrayOf(
+                    "安全分享（隐藏 API Key，含供应商与策略）",
+                    "完整备份（含 API Key + 策略 + 角色卡，仅限自用）",
+                    "完整备份（含 API Key + 策略，不含角色卡）"
+                )
             ) { w ->
-                exportIncludeChars = (w == 0)
-                exportLauncher.launch("xingyu_config_$dateStr.json")
+                when (w) {
+                    0 -> { exportIncludeChars = false; exportIncludeApiKeys = false }
+                    1 -> { exportIncludeChars = true; exportIncludeApiKeys = true }
+                    else -> { exportIncludeChars = false; exportIncludeApiKeys = true }
+                }
+                val suffix = if (exportIncludeApiKeys) "full" else "safe"
+                exportLauncher.launch("xingyu_config_${suffix}_$dateStr.json")
             }
         }
         findViewById<View>(R.id.rowImportConfig).setOnClickListener {

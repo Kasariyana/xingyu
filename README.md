@@ -6,10 +6,10 @@
 
 <p>
   <a href="https://github.com/Kasariyana/xingyu/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.4.0-4F46E5?style=flat-square&logo=github" alt="Release v1.4.0" />
+    <img src="https://img.shields.io/badge/Release-v1.4.1-4F46E5?style=flat-square&logo=github" alt="Release v1.4.1" />
   </a>
   <img src="https://img.shields.io/badge/Platform-Android%207.0%2B%20(arm64--v8a)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android" />
-  <img src="https://img.shields.io/badge/Language-Kotlin%201.9-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
+  <img src="https://img.shields.io/badge/Language-Kotlin%202.0-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/Inference-ONNX%20Runtime%20%7C%20Vosk-005CED?style=flat-square" alt="ONNX Runtime & Vosk" />
 </p>
 
@@ -78,7 +78,7 @@ flowchart LR
 
 | 分类 | 技术选型 | 用途 |
 | :--- | :--- | :--- |
-| **开发语言与基础** | Kotlin 1.9 · AndroidX · Material Components | 原生 Android 应用架构与主题化组件 |
+| **开发语言与基础** | Kotlin 2.0 · AndroidX · Material Components | 原生 Android 应用架构与主题化组件 |
 | **异步与并发** | Kotlin Coroutines · Lifecycle · ThreadPoolExecutor | 异步推理调度、流式响应与后台任务并发控制 |
 | **网络通信** | OkHttp 4.12 | OpenAI 兼容接口、SSE 流式传输、TTS/ASR/生图与搜索请求 |
 | **端侧推理** | ONNX Runtime Android 1.19 · Vosk Android 0.3 | 端侧中文文本向量化、精排重排序与离线语音识别 |

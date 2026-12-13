@@ -3,6 +3,7 @@ package com.aichat.local.data
 import com.aichat.local.App
 import com.aichat.local.model.Character
 import com.aichat.local.model.ProviderConfig
+import com.aichat.local.util.AppLogger
 
 data class UsageRecord(
     val id: Long = 0L,
@@ -104,6 +105,8 @@ object UsageTracker {
                     success = success
                 )
             )
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            AppLogger.w("UsageTracker", "Failed to record usage: ${e.message}")
+        }
     }
 }
