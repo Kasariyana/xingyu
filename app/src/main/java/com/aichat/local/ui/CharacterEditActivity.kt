@@ -229,61 +229,14 @@ class CharacterEditActivity : AppCompatActivity() {
     }
 
     companion object {
-        fun parseSplitRules(raw: String): Pair<Set<String>, List<String>> {
-            val s = raw.trim()
-            if (s.isEmpty()) return emptySet<String>() to emptyList()
-            val flags = linkedSetOf<String>()
-            val customs = mutableListOf<String>()
-            for (part in s.split(",")) {
-                val p = part.trim()
-                when {
-                    p == "blank_line" || p == "newline" || p == "sentence" -> flags.add(p)
-                    p.startsWith("custom_u:") -> {
-                        val decoded = try {
-                            java.net.URLDecoder.decode(p.removePrefix("custom_u:"), "UTF-8")
-                        } catch (_: Exception) { "" }
-                        if (decoded.isNotEmpty() && decoded !in customs) customs.add(decoded)
-                    }
-                    p.startsWith("custom:") -> {
-                        val v = p.removePrefix("custom:")
-                        if (v.isNotEmpty() && v !in customs) customs.add(v)
-                    }
-                    p.isNotEmpty() -> {
-                        if (p !in customs) customs.add(p)
-                    }
-                }
-            }
-            return flags to customs
-        }
+        fun parseSplitRules(raw: String): Pair<Set<String>, List<String>> =
+            com.aichat.local.ai.MessageSplitter.parseSplitRules(raw)
 
-        fun encodeSplitRules(flags: Set<String>, customDelims: List<String>): String {
-            val out = mutableListOf<String>()
-            if ("blank_line" in flags) out.add("blank_line")
-            if ("newline" in flags) out.add("newline")
-            if ("sentence" in flags) out.add("sentence")
-            for (raw in customDelims) {
-                val c = raw.trim()
-                if (c.isNotEmpty()) {
-                    val enc = try { java.net.URLEncoder.encode(c, "UTF-8") } catch (_: Exception) { c }
-                    out.add("custom_u:$enc")
-                }
-            }
-            return out.joinToString(",")
-        }
+        fun encodeSplitRules(flags: Set<String>, customDelims: List<String>): String =
+            com.aichat.local.ai.MessageSplitter.encodeSplitRules(flags, customDelims)
 
-        fun splitRuleLabel(rule: String, allowGlobal: Boolean): String {
-            if (rule.isBlank()) return if (allowGlobal) "跟随全局" else "按句末标点"
-            val (flags, customs) = parseSplitRules(rule)
-            val labels = mutableListOf<String>()
-            if ("blank_line" in flags) labels.add("空行")
-            if ("newline" in flags) labels.add("换行")
-            if ("sentence" in flags) labels.add("句末标点")
-            if (customs.isNotEmpty()) {
-                val preview = if (customs.size <= 2) customs.joinToString(" / ") else "${customs.take(2).joinToString(" / ")} 等${customs.size}项"
-                labels.add("自定义($preview)")
-            }
-            return if (labels.isEmpty()) (if (allowGlobal) "跟随全局" else "按句末标点") else labels.joinToString(" + ")
-        }
+        fun splitRuleLabel(rule: String, allowGlobal: Boolean): String =
+            com.aichat.local.ai.MessageSplitter.splitRuleLabel(rule, allowGlobal)
 
         fun showMultiSplitRulePicker(
             ctx: android.content.Context,

@@ -441,7 +441,7 @@ object ChatEngine {
                 val emittedAny = booleanArrayOf(false)
                 val pendingImages = mutableListOf<String>()
                 val pendingMdImages = mutableListOf<String>()
-                val pendingMusics = mutableListOf<MusicCardData>()
+                val pendingMusics = mutableListOf<RichMediaParser.MusicCardData>()
                 val res = LlmClient.chatStream(llm, llmMessages) { delta ->
                     buf.append(delta)
                     // 流式缓冲中若检测到富 Markdown 结构，暂不中途切分，等待结束整体处理
@@ -608,49 +608,21 @@ object ChatEngine {
         return r.contains("严禁括号") || (r.contains("禁止") && r.contains("括号")) || ch.name == "林星晚"
     }
 
-    /**
-     * 剥离 AI 角色扮演习惯输出的括号动作/神态/心理旁白（如（轻轻一笑）、*叹气*），保留正常微信口语。
-     */
-    private fun stripActionBrackets(text: String): String {
-        return text
-            .replace(Regex("（[^（）\\n]{1,60}）"), "")
-            .replace(Regex("\\([^()\\n]{1,60}\\)"), "")
-            .replace(Regex("\\*[^*\\n]{1,40}\\*"), "")
-            .replace(Regex("[ \\t]{2,}"), " ")
-            .replace(Regex("\\n{3,}"), "\n\n")
-            .trim()
-    }
+    private fun stripActionBrackets(text: String): String = RichMediaParser.stripActionBrackets(text)
 
-    private val SEARCH_TAG_REGEX = Regex("\\[SEARCH:([^\\]]+)\\]")
-    private val IMAGE_TAG_REGEX = Regex("\\[IMAGE:([\\s\\S]*?)\\]")
-    private val MUSIC_TAG_REGEX = Regex("\\[MUSIC:([\\s\\S]*?)\\]")
-    val MD_IMAGE_REGEX = Regex("!\\[[^\\]]*\\]\\(<?(https?://[^\\s)\">]+)>?(?:\\s+\"[^\"]*\")?\\)")
+    private val SEARCH_TAG_REGEX get() = RichMediaParser.SEARCH_TAG_REGEX
+    val MD_IMAGE_REGEX get() = RichMediaParser.MD_IMAGE_REGEX
 
-    /**
-     * 判断文本是否包含富 Markdown 结构（代码块、表格、标题、多行列表、引用、图片等），
-     * 包含时禁止拆分为多条气泡，以免破坏 Markdown 渲染。
-     */
-    fun containsRichMarkdown(text: String): Boolean {
-        if (text.isBlank()) return false
-        if (text.contains("```")) return true
-        if (MD_IMAGE_REGEX.containsMatchIn(text)) return true
-        if (Regex("(?m)^#{1,6}\\s+\\S").containsMatchIn(text)) return true
-        if (Regex("(?m)^\\|.+\\|\\s*$").containsMatchIn(text) && text.contains("---")) return true
-        if (Regex("(?m)^>\\s+\\S").containsMatchIn(text)) return true
-        val listLines = Regex("(?m)^\\s*([-*+]|\\d+\\.)\\s+\\S").findAll(text).count()
-        if (listLines >= 2) return true
-        return false
-    }
+    fun containsRichMarkdown(text: String): Boolean = MessageSplitter.containsRichMarkdown(text)
 
-    private fun extractMarkdownImageUrls(text: String): Pair<String, List<String>> {
-        val urls = mutableListOf<String>()
-        val cleaned = MD_IMAGE_REGEX.replace(text) { m ->
-            val u = m.groupValues[1].trim()
-            if (u.isNotEmpty()) urls.add(u)
-            ""
-        }.replace(Regex("\\n{3,}"), "\n\n").trim()
-        return cleaned to urls
-    }
+    private fun extractMarkdownImageUrls(text: String): Pair<String, List<String>> =
+        RichMediaParser.extractMarkdownImageUrls(text)
+
+    private fun extractMusicTags(text: String): Pair<String, List<RichMediaParser.MusicCardData>> =
+        RichMediaParser.extractMusicTags(text)
+
+    private fun extractImageTags(text: String, ch: Character): Pair<String, List<String>> =
+        RichMediaParser.extractImageTags(text, ch.appearance)
 
     private fun emitRemoteImages(ctx: Context, db: AppDatabase, ch: Character, urls: List<String>) {
         val isActive = App.activeChatCharacterId == ch.id && App.isForeground()
@@ -695,37 +667,7 @@ object ChatEngine {
         }
     }
 
-    data class MusicCardData(val title: String, val artist: String, val url: String, val cover: String)
-
-    private fun extractMusicTags(text: String): Pair<String, List<MusicCardData>> {
-        val list = mutableListOf<MusicCardData>()
-        val cleaned = MUSIC_TAG_REGEX.replace(text) { m ->
-            val raw = m.groupValues[1].trim()
-            if (raw.startsWith("{")) {
-                try {
-                    val o = org.json.JSONObject(raw)
-                    val title = o.optString("title").ifBlank { o.optString("name", "未命名歌曲") }.trim()
-                    val artist = o.optString("artist").ifBlank { o.optString("singer", "未知歌手") }.trim()
-                    val url = o.optString("url").ifBlank { o.optString("audio_url") }.trim()
-                    val cover = o.optString("cover").ifBlank { o.optString("pic") }.trim()
-                    if (url.isNotEmpty()) list.add(MusicCardData(title, artist, url, cover))
-                } catch (_: Exception) {}
-            } else {
-                val parts = raw.split("|").map { it.trim() }
-                if (parts.size >= 3) {
-                    val title = parts[0].ifBlank { "未命名歌曲" }
-                    val artist = parts[1].ifBlank { "未知歌手" }
-                    val url = parts[2]
-                    val cover = parts.getOrNull(3).orEmpty()
-                    if (url.isNotEmpty()) list.add(MusicCardData(title, artist, url, cover))
-                }
-            }
-            ""
-        }.trim()
-        return cleaned to list
-    }
-
-    private fun emitMusicCards(ctx: Context, db: AppDatabase, ch: Character, cards: List<MusicCardData>) {
+    private fun emitMusicCards(ctx: Context, db: AppDatabase, ch: Character, cards: List<RichMediaParser.MusicCardData>) {
         val isActive = App.activeChatCharacterId == ch.id && App.isForeground()
         for (card in cards.take(3)) {
             val meta = org.json.JSONObject()
@@ -748,31 +690,6 @@ object ChatEngine {
                 notifyNewMsg(ctx, ch, "[音乐] ${card.title}")
             }
         }
-    }
-
-    private fun extractImageTags(text: String, ch: Character): Pair<String, List<String>> {
-        val prompts = mutableListOf<String>()
-        val cleaned = IMAGE_TAG_REGEX.replace(text) { m ->
-            val raw = m.groupValues[1].trim()
-            if (raw.isNotEmpty()) {
-                val finalPrompt = when {
-                    raw.startsWith("SELF:", true) -> {
-                        val desc = raw.substring(5).trim()
-                        ImageGenClient.buildRealisticPhotoPrompt(isSelfie = true, appearance = ch.appearance, desc = desc)
-                    }
-                    raw.startsWith("SCENE:", true) -> {
-                        val desc = raw.substring(6).trim()
-                        ImageGenClient.buildRealisticPhotoPrompt(isSelfie = false, appearance = "", desc = desc)
-                    }
-                    else -> {
-                        ImageGenClient.buildRealisticPhotoPrompt(isSelfie = false, appearance = "", desc = raw)
-                    }
-                }
-                if (finalPrompt.isNotEmpty()) prompts.add(finalPrompt)
-            }
-            ""
-        }.trim()
-        return cleaned to prompts
     }
 
     private fun emitGeneratedImages(
@@ -855,187 +772,11 @@ object ChatEngine {
         return (base + typingExtra + jitter).coerceIn(150L, 6000L)
     }
 
-    fun splitByRule(text: String, rule: String): List<String> {
-        val trimmed = text.trim()
-        if (trimmed.isEmpty()) return listOf(trimmed)
-        // 若包含富 Markdown 结构（代码块/表格/标题/列表/图片等），整体不拆分以保证完整渲染
-        if (containsRichMarkdown(trimmed)) {
-            return listOf(trimmed)
-        }
+    fun splitByRule(text: String, rule: String): List<String> =
+        MessageSplitter.splitByRule(text, rule, Prefs.splitMinLen(), Prefs.splitMaxLen())
 
-        val minLen = Prefs.splitMinLen()
-        val maxLen = Prefs.splitMaxLen()
-
-        // 最高优先级判定：若开启了最小字数保护（默认 30 字），且整条长度不足以拆出至少两段 >= minLen，则直接不分段
-        if (minLen > 0 && trimmed.length < minLen * 2) {
-            return listOf(trimmed)
-        }
-        // 支持多选分段规则叠加生效（多个自定义分隔符 / 空行 / 换行 / 句末标点）
-        val (ruleFlags, customDelims) = com.aichat.local.ui.CharacterEditActivity.parseSplitRules(rule)
-        var initial = listOf(trimmed)
-        for (delim in customDelims) {
-            if (delim.isNotEmpty()) {
-                initial = initial.flatMap { it.split(delim) }.map { it.trim() }.filter { it.isNotEmpty() }
-            }
-        }
-        if ("blank_line" in ruleFlags) {
-            initial = initial.flatMap { it.split(Regex("\\n{2,}")) }.map { it.trim() }.filter { it.isNotEmpty() }
-        }
-        if ("newline" in ruleFlags) {
-            initial = initial.flatMap { it.split(Regex("\\n+")) }.map { it.trim() }.filter { it.isNotEmpty() }
-        }
-        if ("sentence" in ruleFlags || (ruleFlags.isEmpty() && customDelims.isEmpty())) {
-            initial = initial.flatMap { splitNaturalSentences(it, minAnchor = minLen.coerceAtLeast(4)) }
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-        }
-
-        // 1. 超过拆分阈值（默认 100 字）的长段，在自然标点处平滑拆分
-        val expanded = mutableListOf<String>()
-        for (seg in initial) {
-            if (maxLen > 0 && seg.length > maxLen && !seg.contains("http://") && !seg.contains("https://")) {
-                expanded.addAll(splitLongSegmentNaturally(seg, maxLen))
-            } else {
-                expanded.add(seg)
-            }
-        }
-
-        // 2. 最高优先级后处理：强制保障拆分后的每一段不小于 minLen（默认 30 字），优先级高于标点等规则
-        if (minLen <= 0 || expanded.size <= 1) {
-            return expanded.ifEmpty { listOf(trimmed) }
-        }
-        val merged = mutableListOf<String>()
-        var carry = ""
-        for (seg in expanded) {
-            val cur = if (carry.isEmpty()) seg else "$carry$seg"
-            if (cur.length < minLen) {
-                carry = cur
-            } else {
-                merged.add(cur)
-                carry = ""
-            }
-        }
-        if (carry.isNotEmpty()) {
-            if (merged.isNotEmpty()) {
-                merged[merged.lastIndex] = "${merged.last()}$carry"
-            } else {
-                merged.add(carry)
-            }
-        }
-        return merged.ifEmpty { listOf(trimmed) }
-    }
-
-    private fun splitNaturalSentences(text: String, minAnchor: Int): List<String> {
-        val out = mutableListOf<String>()
-        val sb = StringBuilder()
-        var i = 0
-        while (i < text.length) {
-            val c = text[i]
-            sb.append(c)
-            val isEnd = c in charArrayOf('。', '！', '？', '!', '?', '~', '～', '…')
-            if (isEnd) {
-                // 连续尾标点（如 "！！"、"……"、"~!"）一并保留
-                while (i + 1 < text.length && text[i + 1] in charArrayOf('。', '！', '？', '!', '?', '~', '～', '…', '”', '」', ')', '）')) {
-                    i++
-                    sb.append(text[i])
-                }
-                if (sb.length >= minAnchor) {
-                    val s = sb.toString().trim()
-                    if (s.isNotEmpty()) out.add(s)
-                    sb.setLength(0)
-                }
-            }
-            i++
-        }
-        val rem = sb.toString().trim()
-        if (rem.isNotEmpty()) out.add(rem)
-        return out
-    }
-
-    private fun splitLongSegmentNaturally(seg: String, maxLen: Int): List<String> {
-        val out = mutableListOf<String>()
-        var rest = seg.trim()
-        val strongEnds = charArrayOf('。', '！', '？', '!', '?', '…', '~', '～', '\n')
-        val softEnds = charArrayOf('；', ';', '，', ',', '、')
-        while (rest.length > maxLen) {
-            val searchLimit = (maxLen * 1.15f).toInt().coerceAtMost(rest.length - 1)
-            val minCut = (maxLen * 0.45f).toInt().coerceAtLeast(8)
-            var cut = -1
-            for (i in searchLimit downTo minCut) {
-                if (rest[i] in strongEnds) {
-                    cut = i + 1
-                    break
-                }
-            }
-            if (cut < 0) {
-                for (i in searchLimit downTo minCut) {
-                    if (rest[i] in softEnds) {
-                        cut = i + 1
-                        break
-                    }
-                }
-            }
-            if (cut < 0) {
-                out.add(rest)
-                return out
-            }
-            val head = rest.substring(0, cut).trim()
-            if (head.isNotEmpty()) out.add(head)
-            rest = rest.substring(cut).trim()
-        }
-        if (rest.isNotEmpty()) out.add(rest)
-        return out
-    }
-
-    /**
-     * 从流式缓冲区中提取已经完全到达边界的完整段落，剩余未完结文本留在 buf 中继续等待。
-     */
-    private fun extractReadySegments(buf: StringBuilder, rule: String): List<String> {
-        val out = mutableListOf<String>()
-        val (ruleFlags, customDelims) = com.aichat.local.ui.CharacterEditActivity.parseSplitRules(rule)
-        while (true) {
-            val s = buf.toString()
-            var cutIdx = -1
-            var cutLen = 0
-            for (d in customDelims) {
-                val i = s.indexOf(d)
-                if (i >= 0 && (cutIdx < 0 || i < cutIdx)) {
-                    cutIdx = i; cutLen = d.length
-                }
-            }
-            if ("blank_line" in ruleFlags) {
-                val i = s.indexOf("\n\n")
-                if (i >= 0 && (cutIdx < 0 || i < cutIdx)) {
-                    var end = i + 2
-                    while (end < s.length && s[end] == '\n') end++
-                    cutIdx = i; cutLen = end - i
-                }
-            }
-            if ("newline" in ruleFlags) {
-                val i = s.indexOf('\n')
-                if (i >= 0 && (cutIdx < 0 || i < cutIdx)) {
-                    var end = i + 1
-                    while (end < s.length && s[end] == '\n') end++
-                    cutIdx = i; cutLen = end - i
-                }
-            }
-            if ("sentence" in ruleFlags || (ruleFlags.isEmpty() && customDelims.isEmpty())) {
-                for (i in s.indices) {
-                    if (s[i] in charArrayOf('。', '！', '？', '!', '?') && i >= 4) {
-                        val end = i + 1
-                        if (cutIdx < 0 || end < cutIdx) {
-                            cutIdx = end; cutLen = 0
-                        }
-                        break
-                    }
-                }
-            }
-            if (cutIdx < 0) return out
-            val seg = s.substring(0, cutIdx).trim()
-            buf.delete(0, cutIdx + cutLen)
-            if (seg.isNotEmpty()) out.add(seg)
-        }
-    }
+    private fun extractReadySegments(buf: StringBuilder, rule: String): List<String> =
+        MessageSplitter.extractReadySegments(buf, rule)
 
     private fun readDurationSec(path: String): Int {
         val mmr = MediaMetadataRetriever()

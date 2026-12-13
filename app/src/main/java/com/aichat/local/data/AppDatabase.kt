@@ -27,6 +27,11 @@ import java.nio.ByteOrder
 
 class AppDatabase private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "local_ai_chat.db", null, 10) {
 
+    private val providerDao = com.aichat.local.data.dao.ProviderDao(this)
+    private val memoryDao = com.aichat.local.data.dao.MemoryDao(this)
+    private val momentsDao = com.aichat.local.data.dao.MomentsDao(this)
+    private val skillsDao = com.aichat.local.data.dao.SkillsDao(this)
+
     private val _version = MutableStateFlow(0L)
     val version: StateFlow<Long> = _version
 
@@ -525,129 +530,17 @@ class AppDatabase private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "loc
         )
     }
 
-    // ---------- Providers ----------
+    // ---------- Providers (delegated to ProviderDao) ----------
 
-    @Synchronized
-    fun getProviders(kind: String): List<ProviderConfig> {
-        val out = mutableListOf<ProviderConfig>()
-        readableDatabase.query("providers", null, "kind=?", arrayOf(kind), null, null, "is_default DESC, name ASC").use { c ->
-            while (c.moveToNext()) out.add(readProvider(c))
-        }
-        return out
-    }
-
-    @Synchronized
-    fun getProvider(id: String): ProviderConfig? {
-        if (id.isBlank()) return null
-        readableDatabase.query("providers", null, "id=?", arrayOf(id), null, null, null).use { c ->
-            if (c.moveToFirst()) return readProvider(c)
-        }
-        return null
-    }
-
-    @Synchronized
-    fun getDefaultProvider(kind: String): ProviderConfig? {
-        val list = getProviders(kind)
-        return (list.firstOrNull { it.isDefault } ?: list.firstOrNull())?.withModel(null)
-    }
-
-    /**
-     * 解析组合选择标识 "providerId::modelId" 或旧版 "providerId"，并绑定该模型的独立参数。
-     */
-    @Synchronized
-    fun resolveProviderSpec(spec: String, fallbackKind: String? = null): ProviderConfig? {
-        if (spec.isNotBlank()) {
-            val (pid, mid) = ProviderConfig.splitSpec(spec)
-            getProvider(pid)?.let { return it.withModel(mid) }
-        }
-        return if (fallbackKind != null) getDefaultProvider(fallbackKind) else null
-    }
-
-    /**
-     * 展开某类别下所有「供应商 (模型)」可选项，返回 List<Pair<spec, "供应商名 (模型ID)">>。
-     */
-    @Synchronized
-    fun listSelectableModels(kind: String): List<Pair<String, String>> {
-        val out = mutableListOf<Pair<String, String>>()
-        for (p in getProviders(kind)) {
-            val models = p.parsedModels()
-            if (models.isEmpty()) {
-                out.add(p.id to "${p.name} (${p.model.ifBlank { "未命名" }})")
-            } else {
-                for (m in models) {
-                    out.add(ProviderConfig.makeSpec(p.id, m.id) to "${p.name} (${m.id})")
-                }
-            }
-        }
-        return out
-    }
-
-    /**
-     * 将组合选择标识格式化为「供应商 (模型)」展示文案。
-     */
-    @Synchronized
-    fun formatProviderSpec(spec: String, fallbackLabel: String): String {
-        if (spec.isBlank()) return fallbackLabel
-        val p = resolveProviderSpec(spec) ?: return fallbackLabel
-        return "${p.name} (${p.model})"
-    }
-
-    @Synchronized
-    fun upsertProvider(p: ProviderConfig) {
-        val existing = getProviders(p.kind)
-        val shouldDefault = p.isDefault || existing.isEmpty() || (existing.size == 1 && existing[0].id == p.id)
-        if (shouldDefault) {
-            writableDatabase.execSQL("UPDATE providers SET is_default=0 WHERE kind=?", arrayOf(p.kind))
-        }
-        val cv = ContentValues().apply {
-            put("id", p.id)
-            put("kind", p.kind)
-            put("name", p.name)
-            put("preset_key", p.presetKey)
-            put("protocol", p.protocol)
-            put("base_url", p.baseUrl)
-            put("api_key", p.apiKey)
-            put("model", p.model)
-            put("default_voice", p.defaultVoice)
-            put("temperature", p.temperature)
-            put("max_tokens", p.maxTokens)
-            put("support_vision", if (p.supportVision) 1 else 0)
-            put("is_default", if (shouldDefault) 1 else 0)
-            put("models_json", p.modelsJson)
-        }
-        writableDatabase.insertWithOnConflict("providers", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
-        bump()
-    }
-
-    @Synchronized
-    fun setDefaultProvider(kind: String, id: String) {
-        writableDatabase.execSQL("UPDATE providers SET is_default=0 WHERE kind=?", arrayOf(kind))
-        writableDatabase.execSQL("UPDATE providers SET is_default=1 WHERE id=?", arrayOf(id))
-        bump()
-    }
-
-    @Synchronized
-    fun deleteProvider(id: String) {
-        writableDatabase.delete("providers", "id=?", arrayOf(id))
-        bump()
-    }
-
-    private fun readProvider(c: Cursor) = ProviderConfig(
-        id = c.getString(c.getColumnIndexOrThrow("id")),
-        kind = c.getString(c.getColumnIndexOrThrow("kind")),
-        name = c.getString(c.getColumnIndexOrThrow("name")),
-        presetKey = c.getString(c.getColumnIndexOrThrow("preset_key")),
-        protocol = c.getString(c.getColumnIndexOrThrow("protocol")),
-        baseUrl = c.getString(c.getColumnIndexOrThrow("base_url")),
-        apiKey = c.getString(c.getColumnIndexOrThrow("api_key")),
-        model = c.getString(c.getColumnIndexOrThrow("model")),
-        defaultVoice = c.getString(c.getColumnIndexOrThrow("default_voice")),
-        temperature = c.getFloat(c.getColumnIndexOrThrow("temperature")),
-        maxTokens = c.getInt(c.getColumnIndexOrThrow("max_tokens")),
-        supportVision = c.getInt(c.getColumnIndexOrThrow("support_vision")) != 0,
-        isDefault = c.getInt(c.getColumnIndexOrThrow("is_default")) != 0,
-        modelsJson = c.getColumnIndex("models_json").let { if (it >= 0) c.getString(it) ?: "" else "" }
-    )
+    @Synchronized fun getProviders(kind: String): List<ProviderConfig> = providerDao.getProviders(kind)
+    @Synchronized fun getProvider(id: String): ProviderConfig? = providerDao.getProvider(id)
+    @Synchronized fun getDefaultProvider(kind: String): ProviderConfig? = providerDao.getDefaultProvider(kind)
+    @Synchronized fun resolveProviderSpec(spec: String, fallbackKind: String? = null): ProviderConfig? = providerDao.resolveProviderSpec(spec, fallbackKind)
+    @Synchronized fun listSelectableModels(kind: String): List<Pair<String, String>> = providerDao.listSelectableModels(kind)
+    @Synchronized fun formatProviderSpec(spec: String, fallbackLabel: String): String = providerDao.formatProviderSpec(spec, fallbackLabel)
+    @Synchronized fun upsertProvider(p: ProviderConfig) = providerDao.upsertProvider(p)
+    @Synchronized fun setDefaultProvider(kind: String, id: String) = providerDao.setDefaultProvider(kind, id)
+    @Synchronized fun deleteProvider(id: String) = providerDao.deleteProvider(id)
 
     // ---------- Characters ----------
 
@@ -1105,111 +998,18 @@ class AppDatabase private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "loc
         timestamp = c.getLong(c.getColumnIndexOrThrow("timestamp"))
     )
 
-    // ---------- Memories ----------
+    // ---------- Memories & Favorites (delegated to MemoryDao) ----------
 
-    @Synchronized
-    fun getMemories(characterId: String): List<MemoryItem> {
-        val out = mutableListOf<MemoryItem>()
-        readableDatabase.query(
-            "memories", null, "character_id=?", arrayOf(characterId),
-            null, null, "pinned DESC, importance DESC, updated_at DESC"
-        ).use { c ->
-            while (c.moveToNext()) out.add(readMemory(c))
-        }
-        return out
-    }
-
-    @Synchronized
-    fun getMemoryCount(characterId: String): Int {
-        readableDatabase.rawQuery("SELECT COUNT(*) FROM memories WHERE character_id=?", arrayOf(characterId)).use { c ->
-            if (c.moveToFirst()) return c.getInt(0)
-        }
-        return 0
-    }
-
-    @Synchronized
-    fun insertMemory(m: MemoryItem): MemoryItem {
-        val cv = memoryToCv(m)
-        val id = writableDatabase.insert("memories", null, cv)
-        bump()
-        return m.copy(id = id)
-    }
-
-    @Synchronized
-    fun updateMemory(m: MemoryItem) {
-        writableDatabase.update("memories", memoryToCv(m), "id=?", arrayOf(m.id.toString()))
-        bump()
-    }
-
-    @Synchronized
-    fun markMemoriesRecalled(ids: List<Long>) {
-        if (ids.isEmpty()) return
-        val now = System.currentTimeMillis()
-        for (id in ids) {
-            writableDatabase.execSQL(
-                "UPDATE memories SET last_recalled_at=?, recall_count=recall_count+1 WHERE id=?",
-                arrayOf(now, id)
-            )
-        }
-    }
-
-    @Synchronized
-    fun deleteMemory(id: Long) {
-        writableDatabase.delete("memories", "id=?", arrayOf(id.toString()))
-        bump()
-    }
-
-    @Synchronized
-    fun clearMemories(characterId: String) {
-        writableDatabase.delete("memories", "character_id=?", arrayOf(characterId))
-        bump()
-    }
-
-    // ---------- Favorites ----------
-
-    @Synchronized
-    fun addFavorite(characterId: String, characterName: String, msg: ChatMsg) {
-        val sender = if (msg.fromBot) characterName else Prefs.myName()
-        val cv = ContentValues().apply {
-            put("character_id", characterId)
-            put("character_name", characterName)
-            put("sender_name", sender)
-            put("kind", msg.kind)
-            put("text", msg.text)
-            put("media_path", msg.mediaPath)
-            put("created_at", System.currentTimeMillis())
-        }
-        writableDatabase.insert("favorites", null, cv)
-        bump()
-    }
-
-    @Synchronized
-    fun getFavorites(): List<FavoriteItem> {
-        val out = mutableListOf<FavoriteItem>()
-        readableDatabase.query("favorites", null, null, null, null, null, "id DESC").use { c ->
-            while (c.moveToNext()) {
-                out.add(
-                    FavoriteItem(
-                        id = c.getLong(c.getColumnIndexOrThrow("id")),
-                        characterId = c.getString(c.getColumnIndexOrThrow("character_id")),
-                        characterName = c.getString(c.getColumnIndexOrThrow("character_name")),
-                        senderName = c.getString(c.getColumnIndexOrThrow("sender_name")),
-                        kind = c.getInt(c.getColumnIndexOrThrow("kind")),
-                        text = c.getString(c.getColumnIndexOrThrow("text")),
-                        mediaPath = c.getString(c.getColumnIndexOrThrow("media_path")),
-                        createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"))
-                    )
-                )
-            }
-        }
-        return out
-    }
-
-    @Synchronized
-    fun deleteFavorite(id: Long) {
-        writableDatabase.delete("favorites", "id=?", arrayOf(id.toString()))
-        bump()
-    }
+    @Synchronized fun getMemories(characterId: String): List<MemoryItem> = memoryDao.getMemories(characterId)
+    @Synchronized fun getMemoryCount(characterId: String): Int = memoryDao.getMemoryCount(characterId)
+    @Synchronized fun insertMemory(m: MemoryItem): MemoryItem = memoryDao.insertMemory(m)
+    @Synchronized fun updateMemory(m: MemoryItem) = memoryDao.updateMemory(m)
+    @Synchronized fun markMemoriesRecalled(ids: List<Long>) = memoryDao.markMemoriesRecalled(ids)
+    @Synchronized fun deleteMemory(id: Long) = memoryDao.deleteMemory(id)
+    @Synchronized fun clearMemories(characterId: String) = memoryDao.clearMemories(characterId)
+    @Synchronized fun addFavorite(characterId: String, characterName: String, msg: ChatMsg) = memoryDao.addFavorite(characterId, characterName, msg)
+    @Synchronized fun getFavorites(): List<FavoriteItem> = memoryDao.getFavorites()
+    @Synchronized fun deleteFavorite(id: Long) = memoryDao.deleteFavorite(id)
 
     // ---------- PAD / Life Helpers ----------
 
@@ -1323,363 +1123,36 @@ class AppDatabase private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "loc
         writableDatabase.delete("pending_replies", "character_id=?", arrayOf(characterId))
     }
 
-    // ---------- Moments (朋友圈) ----------
+    // ---------- Moments (delegated to MomentsDao) ----------
 
-    @Synchronized
-    fun recordMomentSent(characterId: String, dateStr: String, nowMs: Long = System.currentTimeMillis()) {
-        val ch = getCharacter(characterId) ?: return
-        val nextCnt = if (ch.momentsSentDate == dateStr) ch.momentsSentToday + 1 else 1
-        val cv = ContentValues().apply {
-            put("moments_sent_today", nextCnt)
-            put("moments_sent_date", dateStr)
-            put("last_moment_at", nowMs)
-        }
-        writableDatabase.update("characters", cv, "id=?", arrayOf(characterId))
-        bump()
-    }
+    @Synchronized fun recordMomentSent(characterId: String, dateStr: String, nowMs: Long = System.currentTimeMillis()) = momentsDao.recordMomentSent(characterId, dateStr, nowMs)
+    @Synchronized fun insertMoment(post: MomentPost): MomentPost = momentsDao.insertMoment(post)
+    @Synchronized fun getMoments(limit: Int = 100): List<MomentPost> = momentsDao.getMoments(limit)
+    @Synchronized fun getMoment(id: Long): MomentPost? = momentsDao.getMoment(id)
+    @Synchronized fun toggleMomentLike(momentId: Long, likerName: String): Boolean = momentsDao.toggleMomentLike(momentId, likerName)
+    @Synchronized fun addMomentLike(momentId: Long, likerName: String) = momentsDao.addMomentLike(momentId, likerName)
+    @Synchronized fun deleteMoment(momentId: Long) = momentsDao.deleteMoment(momentId)
+    @Synchronized fun insertMomentComment(comment: MomentComment): MomentComment = momentsDao.insertMomentComment(comment)
+    @Synchronized fun getMomentsByAuthor(authorId: String, limit: Int = 200): List<MomentPost> = momentsDao.getMomentsByAuthor(authorId, limit)
+    @Synchronized fun updateMoment(id: Long, text: String, imagePath: String?) = momentsDao.updateMoment(id, text, imagePath)
+    @Synchronized fun getMomentComments(momentId: Long): List<MomentComment> = momentsDao.getMomentComments(momentId)
 
-    @Synchronized
-    fun insertMoment(post: MomentPost): MomentPost {
-        val likesArr = JSONArray().apply { post.likes.forEach { put(it) } }
-        val cv = ContentValues().apply {
-            put("author_id", post.authorId)
-            put("author_name", post.authorName)
-            put("author_avatar", post.authorAvatar)
-            put("text", post.text)
-            put("image_path", post.imagePath)
-            put("likes_json", likesArr.toString())
-            put("created_at", post.createdAt)
-        }
-        val id = writableDatabase.insert("moments", null, cv)
-        bump()
-        return post.copy(id = id)
-    }
+    // ---------- Skills / Reminders / Todos (delegated to SkillsDao) ----------
 
-    @Synchronized
-    fun getMoments(limit: Int = 100): List<MomentPost> {
-        val out = mutableListOf<MomentPost>()
-        readableDatabase.query("moments", null, null, null, null, null, "id DESC", limit.toString()).use { c ->
-            while (c.moveToNext()) out.add(readMoment(c))
-        }
-        return out
-    }
-
-    @Synchronized
-    fun getMoment(id: Long): MomentPost? {
-        readableDatabase.query("moments", null, "id=?", arrayOf(id.toString()), null, null, null).use { c ->
-            if (c.moveToFirst()) return readMoment(c)
-        }
-        return null
-    }
-
-    @Synchronized
-    fun toggleMomentLike(momentId: Long, likerName: String): Boolean {
-        val m = getMoment(momentId) ?: return false
-        val list = m.likes.toMutableList()
-        val added = if (list.contains(likerName)) {
-            list.remove(likerName)
-            false
-        } else {
-            list.add(likerName)
-            true
-        }
-        val arr = JSONArray().apply { list.forEach { put(it) } }
-        val cv = ContentValues().apply { put("likes_json", arr.toString()) }
-        writableDatabase.update("moments", cv, "id=?", arrayOf(momentId.toString()))
-        bump()
-        return added
-    }
-
-    @Synchronized
-    fun addMomentLike(momentId: Long, likerName: String) {
-        val m = getMoment(momentId) ?: return
-        if (m.likes.contains(likerName)) return
-        val arr = JSONArray().apply {
-            m.likes.forEach { put(it) }
-            put(likerName)
-        }
-        val cv = ContentValues().apply { put("likes_json", arr.toString()) }
-        writableDatabase.update("moments", cv, "id=?", arrayOf(momentId.toString()))
-        bump()
-    }
-
-    @Synchronized
-    fun deleteMoment(momentId: Long) {
-        writableDatabase.delete("moment_comments", "moment_id=?", arrayOf(momentId.toString()))
-        writableDatabase.delete("moments", "id=?", arrayOf(momentId.toString()))
-        bump()
-    }
-
-    @Synchronized
-    fun insertMomentComment(comment: MomentComment): MomentComment {
-        val cv = ContentValues().apply {
-            put("moment_id", comment.momentId)
-            put("author_id", comment.authorId)
-            put("author_name", comment.authorName)
-            put("reply_to_name", comment.replyToName)
-            put("text", comment.text)
-            put("created_at", comment.createdAt)
-        }
-        val id = writableDatabase.insert("moment_comments", null, cv)
-        bump()
-        return comment.copy(id = id)
-    }
-
-    @Synchronized
-    fun getMomentsByAuthor(authorId: String, limit: Int = 200): List<MomentPost> {
-        val out = mutableListOf<MomentPost>()
-        readableDatabase.query("moments", null, "author_id=?", arrayOf(authorId), null, null, "created_at DESC", limit.toString()).use { c ->
-            while (c.moveToNext()) out.add(readMoment(c))
-        }
-        return out
-    }
-
-    @Synchronized
-    fun updateMoment(id: Long, text: String, imagePath: String?) {
-        val cv = ContentValues().apply {
-            put("text", text)
-            put("image_path", imagePath)
-        }
-        writableDatabase.update("moments", cv, "id=?", arrayOf(id.toString()))
-        bump()
-    }
-
-    @Synchronized
-    fun getMomentComments(momentId: Long): List<MomentComment> {
-        val out = mutableListOf<MomentComment>()
-        readableDatabase.query("moment_comments", null, "moment_id=?", arrayOf(momentId.toString()), null, null, "id ASC").use { c ->
-            while (c.moveToNext()) {
-                out.add(
-                    MomentComment(
-                        id = c.getLong(c.getColumnIndexOrThrow("id")),
-                        momentId = c.getLong(c.getColumnIndexOrThrow("moment_id")),
-                        authorId = c.getString(c.getColumnIndexOrThrow("author_id")),
-                        authorName = c.getString(c.getColumnIndexOrThrow("author_name")),
-                        replyToName = c.getString(c.getColumnIndexOrThrow("reply_to_name")),
-                        text = c.getString(c.getColumnIndexOrThrow("text")),
-                        createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"))
-                    )
-                )
-            }
-        }
-        return out
-    }
-
-    private fun readMoment(c: Cursor): MomentPost {
-        val likes = mutableListOf<String>()
-        try {
-            val arr = JSONArray(c.getString(c.getColumnIndexOrThrow("likes_json")))
-            for (i in 0 until arr.length()) {
-                val s = arr.optString(i).trim()
-                if (s.isNotEmpty()) likes.add(s)
-            }
-        } catch (_: Exception) {}
-        return MomentPost(
-            id = c.getLong(c.getColumnIndexOrThrow("id")),
-            authorId = c.getString(c.getColumnIndexOrThrow("author_id")),
-            authorName = c.getString(c.getColumnIndexOrThrow("author_name")),
-            authorAvatar = c.getString(c.getColumnIndexOrThrow("author_avatar")),
-            text = c.getString(c.getColumnIndexOrThrow("text")),
-            imagePath = c.getString(c.getColumnIndexOrThrow("image_path")),
-            likes = likes,
-            createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"))
-        )
-    }
-
-    // ---------- Skills / Reminders / Todos ----------
-
-    @Synchronized
-    fun getSkills(): List<SkillItem> {
-        val out = mutableListOf<SkillItem>()
-        readableDatabase.query("skills", null, null, null, null, null, "created_at DESC").use { c ->
-            while (c.moveToNext()) out.add(readSkill(c))
-        }
-        return out
-    }
-
-    @Synchronized
-    fun getSkill(id: String): SkillItem? {
-        readableDatabase.query("skills", null, "id=?", arrayOf(id), null, null, null).use { c ->
-            if (c.moveToFirst()) return readSkill(c)
-        }
-        return null
-    }
-
-    @Synchronized
-    fun upsertSkill(s: SkillItem) {
-        val cv = ContentValues().apply {
-            put("id", s.id)
-            put("name", s.name)
-            put("kind", s.kind)
-            put("description", s.description)
-            put("triggers", s.triggers)
-            put("content", s.content)
-            put("http_method", s.httpMethod)
-            put("http_url", s.httpUrl)
-            put("http_headers", s.httpHeaders)
-            put("enabled", if (s.enabled) 1 else 0)
-            put("created_at", s.createdAt)
-        }
-        writableDatabase.insertWithOnConflict("skills", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
-        bump()
-    }
-
-    @Synchronized
-    fun setSkillEnabled(id: String, enabled: Boolean) {
-        val cv = ContentValues().apply { put("enabled", if (enabled) 1 else 0) }
-        writableDatabase.update("skills", cv, "id=?", arrayOf(id))
-        bump()
-    }
-
-    @Synchronized
-    fun deleteSkill(id: String) {
-        writableDatabase.delete("skills", "id=?", arrayOf(id))
-        bump()
-    }
-
-    private fun readSkill(c: Cursor) = SkillItem(
-        id = c.getString(c.getColumnIndexOrThrow("id")),
-        name = c.getString(c.getColumnIndexOrThrow("name")),
-        kind = c.getString(c.getColumnIndexOrThrow("kind")),
-        description = c.getString(c.getColumnIndexOrThrow("description")),
-        triggers = c.getString(c.getColumnIndexOrThrow("triggers")),
-        content = c.getString(c.getColumnIndexOrThrow("content")),
-        httpMethod = c.getString(c.getColumnIndexOrThrow("http_method")),
-        httpUrl = c.getString(c.getColumnIndexOrThrow("http_url")),
-        httpHeaders = c.getString(c.getColumnIndexOrThrow("http_headers")),
-        enabled = c.getInt(c.getColumnIndexOrThrow("enabled")) != 0,
-        createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"))
-    )
-
-    @Synchronized
-    fun insertReminder(r: ReminderItem): ReminderItem {
-        val cv = ContentValues().apply {
-            put("character_id", r.characterId)
-            put("character_name", r.characterName)
-            put("content", r.content)
-            put("trigger_at", r.triggerAt)
-            put("done", if (r.done) 1 else 0)
-            put("created_at", r.createdAt)
-        }
-        val id = writableDatabase.insert("reminders", null, cv)
-        bump()
-        return r.copy(id = id)
-    }
-
-    @Synchronized
-    fun getReminders(): List<ReminderItem> {
-        val out = mutableListOf<ReminderItem>()
-        readableDatabase.query("reminders", null, null, null, null, null, "done ASC, trigger_at ASC").use { c ->
-            while (c.moveToNext()) out.add(readReminder(c))
-        }
-        return out
-    }
-
-    @Synchronized
-    fun getDueReminders(nowMs: Long = System.currentTimeMillis()): List<ReminderItem> {
-        val out = mutableListOf<ReminderItem>()
-        readableDatabase.query("reminders", null, "done=0 AND trigger_at<=?", arrayOf(nowMs.toString()), null, null, "trigger_at ASC").use { c ->
-            while (c.moveToNext()) out.add(readReminder(c))
-        }
-        return out
-    }
-
-    @Synchronized
-    fun markReminderDone(id: Long, done: Boolean = true) {
-        val cv = ContentValues().apply { put("done", if (done) 1 else 0) }
-        writableDatabase.update("reminders", cv, "id=?", arrayOf(id.toString()))
-        bump()
-    }
-
-    @Synchronized
-    fun deleteReminder(id: Long) {
-        writableDatabase.delete("reminders", "id=?", arrayOf(id.toString()))
-        bump()
-    }
-
-    private fun readReminder(c: Cursor) = ReminderItem(
-        id = c.getLong(c.getColumnIndexOrThrow("id")),
-        characterId = c.getString(c.getColumnIndexOrThrow("character_id")),
-        characterName = c.getString(c.getColumnIndexOrThrow("character_name")),
-        content = c.getString(c.getColumnIndexOrThrow("content")),
-        triggerAt = c.getLong(c.getColumnIndexOrThrow("trigger_at")),
-        done = c.getInt(c.getColumnIndexOrThrow("done")) != 0,
-        createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"))
-    )
-
-    @Synchronized
-    fun insertTodo(t: TodoItem): TodoItem {
-        val cv = ContentValues().apply {
-            put("content", t.content)
-            put("done", if (t.done) 1 else 0)
-            put("character_id", t.characterId)
-            put("created_at", t.createdAt)
-        }
-        val id = writableDatabase.insert("todos", null, cv)
-        bump()
-        return t.copy(id = id)
-    }
-
-    @Synchronized
-    fun getTodos(): List<TodoItem> {
-        val out = mutableListOf<TodoItem>()
-        readableDatabase.query("todos", null, null, null, null, null, "done ASC, id DESC").use { c ->
-            while (c.moveToNext()) {
-                out.add(
-                    TodoItem(
-                        id = c.getLong(c.getColumnIndexOrThrow("id")),
-                        content = c.getString(c.getColumnIndexOrThrow("content")),
-                        done = c.getInt(c.getColumnIndexOrThrow("done")) != 0,
-                        characterId = c.getString(c.getColumnIndexOrThrow("character_id")),
-                        createdAt = c.getLong(c.getColumnIndexOrThrow("created_at"))
-                    )
-                )
-            }
-        }
-        return out
-    }
-
-    @Synchronized
-    fun toggleTodo(id: Long, done: Boolean) {
-        val cv = ContentValues().apply { put("done", if (done) 1 else 0) }
-        writableDatabase.update("todos", cv, "id=?", arrayOf(id.toString()))
-        bump()
-    }
-
-    @Synchronized
-    fun deleteTodo(id: Long) {
-        writableDatabase.delete("todos", "id=?", arrayOf(id.toString()))
-        bump()
-    }
-
-    private fun memoryToCv(m: MemoryItem) = ContentValues().apply {
-        put("character_id", m.characterId)
-        put("content", m.content)
-        put("keywords", m.keywords)
-        put("category", m.category)
-        put("importance", m.importance.coerceIn(1, 10))
-        put("pinned", if (m.pinned) 1 else 0)
-        put("embedding", floatArrayToBytes(m.embedding))
-        put("created_at", m.createdAt)
-        put("updated_at", m.updatedAt)
-        put("last_recalled_at", m.lastRecalledAt)
-        put("recall_count", m.recallCount)
-    }
-
-    private fun readMemory(c: Cursor) = MemoryItem(
-        id = c.getLong(c.getColumnIndexOrThrow("id")),
-        characterId = c.getString(c.getColumnIndexOrThrow("character_id")),
-        content = c.getString(c.getColumnIndexOrThrow("content")),
-        keywords = c.getString(c.getColumnIndexOrThrow("keywords")),
-        category = c.getString(c.getColumnIndexOrThrow("category")),
-        importance = c.getInt(c.getColumnIndexOrThrow("importance")),
-        pinned = c.getInt(c.getColumnIndexOrThrow("pinned")) != 0,
-        embedding = bytesToFloatArray(c.getBlob(c.getColumnIndexOrThrow("embedding"))),
-        createdAt = c.getLong(c.getColumnIndexOrThrow("created_at")),
-        updatedAt = c.getLong(c.getColumnIndexOrThrow("updated_at")),
-        lastRecalledAt = c.getLong(c.getColumnIndexOrThrow("last_recalled_at")),
-        recallCount = c.getInt(c.getColumnIndexOrThrow("recall_count"))
-    )
+    @Synchronized fun getSkills(): List<SkillItem> = skillsDao.getSkills()
+    @Synchronized fun getSkill(id: String): SkillItem? = skillsDao.getSkill(id)
+    @Synchronized fun upsertSkill(s: SkillItem) = skillsDao.upsertSkill(s)
+    @Synchronized fun setSkillEnabled(id: String, enabled: Boolean) = skillsDao.setSkillEnabled(id, enabled)
+    @Synchronized fun deleteSkill(id: String) = skillsDao.deleteSkill(id)
+    @Synchronized fun insertReminder(r: ReminderItem): ReminderItem = skillsDao.insertReminder(r)
+    @Synchronized fun getReminders(): List<ReminderItem> = skillsDao.getReminders()
+    @Synchronized fun getDueReminders(nowMs: Long = System.currentTimeMillis()): List<ReminderItem> = skillsDao.getDueReminders(nowMs)
+    @Synchronized fun markReminderDone(id: Long, done: Boolean = true) = skillsDao.markReminderDone(id, done)
+    @Synchronized fun deleteReminder(id: Long) = skillsDao.deleteReminder(id)
+    @Synchronized fun insertTodo(t: TodoItem): TodoItem = skillsDao.insertTodo(t)
+    @Synchronized fun getTodos(): List<TodoItem> = skillsDao.getTodos()
+    @Synchronized fun toggleTodo(id: Long, done: Boolean) = skillsDao.toggleTodo(id, done)
+    @Synchronized fun deleteTodo(id: Long) = skillsDao.deleteTodo(id)
 
     companion object {
         @Volatile private var inst: AppDatabase? = null
