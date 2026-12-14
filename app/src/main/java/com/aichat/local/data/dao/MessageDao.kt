@@ -174,6 +174,7 @@ class MessageDao(private val db: AppDatabase) {
             val t = try { JSONObject(msg.text).optString("title", "音乐") } catch (_: Exception) { "音乐" }
             "[音乐] $t"
         }
+        MsgKind.VIDEO -> "[视频]"
         else -> msg.text.replace('\n', ' ')
     }
 

@@ -8,6 +8,7 @@ object MsgKind {
     const val SYSTEM = 4
     const val CALL = 5
     const val MUSIC = 6
+    const val VIDEO = 7
 }
 
 data class ChatMsg(

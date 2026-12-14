@@ -26,6 +26,7 @@ import com.aichat.local.ui.ImageViewerActivity
 import com.aichat.local.ui.MyProfileActivity
 import com.aichat.local.ui.ThemeManager
 import com.aichat.local.ui.ThemedDialogs
+import com.aichat.local.ui.VideoPlayerActivity
 import com.aichat.local.ui.VoiceCallActivity
 import com.aichat.local.util.AvatarHelper
 import com.aichat.local.util.TimeUtil
@@ -131,6 +132,8 @@ class ChatMsgAdapter(
                 vh.msgImage.visibility = View.GONE
                 vh.mdExternalImage.visibility = View.GONE
                 vh.mdExternalImage.setOnClickListener(null)
+                vh.videoContainer.visibility = View.GONE
+                vh.videoContainer.setOnClickListener(null)
                 vh.fileCard.visibility = View.GONE
                 vh.musicCard.visibility = View.GONE
                 vh.voiceTranscript.visibility = View.GONE
@@ -214,6 +217,39 @@ class ChatMsgAdapter(
                         vh.fileCard.visibility = View.VISIBLE
                         vh.fileName.text = m.text
                         vh.fileSize.text = TimeUtil.formatSize(m.fileSize)
+                        val openFile = View.OnClickListener {
+                            FileCardHandler.onFileCardClick(activity, m, ch, markwon)
+                        }
+                        vh.bubble.setOnClickListener(openFile)
+                        vh.fileCard.setOnClickListener(openFile)
+                    }
+                    MsgKind.VIDEO -> {
+                        vh.bubble.visibility = View.GONE
+                        vh.bubbleTail.visibility = View.GONE
+                        val p = m.mediaPath
+                        if (!p.isNullOrBlank()) {
+                            vh.videoContainer.visibility = View.VISIBLE
+                            val radiusPx = (10 * density).toInt()
+                            Glide.with(vh.videoThumb)
+                                .load(File(p))
+                                .transform(CenterCrop(), RoundedCorners(radiusPx))
+                                .into(vh.videoThumb)
+                            val sec = m.durationSec.coerceAtLeast(0)
+                            if (sec > 0) {
+                                vh.videoDuration.visibility = View.VISIBLE
+                                vh.videoDuration.text = String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60)
+                            } else {
+                                vh.videoDuration.visibility = View.GONE
+                            }
+                            vh.videoContainer.setOnClickListener {
+                                activity.startActivity(
+                                    Intent(activity, VideoPlayerActivity::class.java)
+                                        .putExtra("path", p)
+                                        .putExtra("name", m.text)
+                                )
+                            }
+                            vh.videoContainer.setOnLongClickListener(longClick)
+                        }
                     }
                     MsgKind.MUSIC -> {
                         vh.bubble.setBackgroundResource(R.drawable.bg_bubble_other)
@@ -390,6 +426,9 @@ class ChatMsgAdapter(
         val ivExpandLongText: ImageView = v.findViewById(R.id.ivExpandLongText)
         val msgImage: ImageView = v.findViewById(R.id.msgImage)
         val mdExternalImage: ImageView = v.findViewById(R.id.mdExternalImage)
+        val videoContainer: View = v.findViewById(R.id.videoContainer)
+        val videoThumb: ImageView = v.findViewById(R.id.videoThumb)
+        val videoDuration: TextView = v.findViewById(R.id.videoDuration)
         val fileCard: View = v.findViewById(R.id.fileCard)
         val fileName: TextView = v.findViewById(R.id.fileName)
         val fileSize: TextView = v.findViewById(R.id.fileSize)

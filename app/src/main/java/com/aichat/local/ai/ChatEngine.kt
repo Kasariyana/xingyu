@@ -344,23 +344,23 @@ object ChatEngine {
                 // 流式分段模式（非打字机：仅在流中检测到完整分段边界时立即弹出一条完整气泡）
                 val buf = StringBuilder()
                 val emittedAny = booleanArrayOf(false)
-                val pendingImages = mutableListOf<String>()
-                val pendingMdImages = mutableListOf<String>()
-                val pendingMusics = mutableListOf<RichMediaParser.MusicCardData>()
+                val pendingMedia = mutableListOf<MediaDeliveryModule.ExtractedMedia>()
                 val res = LlmClient.chatStream(llm, llmMessages) { delta ->
                     buf.append(delta)
-                    // 流式缓冲中若检测到富 Markdown 结构，暂不中途切分，等待结束整体处理
-                    if (containsRichMarkdown(buf.toString())) return@chatStream
+                    val curStr = buf.toString()
+                    // 流式缓冲中若检测到富 Markdown 结构或文件/视频标签，暂不中途切分，等待结束整体处理
+                    if (containsRichMarkdown(curStr) ||
+                        curStr.contains("[FILE_TEXT:") ||
+                        curStr.contains("[FILE:") ||
+                        curStr.contains("[VIDEO:")
+                    ) return@chatStream
                     val ready = extractReadySegments(buf, rule)
                     for (seg in ready) {
                         val noPad = PadEngine.extractAndApply(db, latestChar, seg)
                         val noSkill = if (skillsEnabled) SkillEngine.extractAndExecuteActionTags(ctx, db, latestChar, noPad) else noPad
-                        val (noMusic, musics) = extractMusicTags(noSkill)
-                        pendingMusics.addAll(musics)
-                        val (noMdImg, mdImgs) = extractMarkdownImageUrls(noMusic)
-                        pendingMdImages.addAll(mdImgs)
-                        val (cleanText, imgs) = extractImageTags(noMdImg, latestChar)
-                        pendingImages.addAll(imgs)
+                        val media = MediaDeliveryModule.extractAll(noSkill, latestChar)
+                        if (media.hasAny()) pendingMedia.add(media)
+                        val cleanText = media.cleanText
                         if (cleanText.isNotEmpty()) {
                             if (emittedAny[0]) {
                                 val delayMs = computeSplitDelayMs(cleanText)
@@ -376,12 +376,9 @@ object ChatEngine {
                     if (tail.isNotEmpty()) {
                         val noPad = PadEngine.extractAndApply(db, latestChar, tail)
                         val noSkill = if (skillsEnabled) SkillEngine.extractAndExecuteActionTags(ctx, db, latestChar, noPad) else noPad
-                        val (noMusic, musics) = extractMusicTags(noSkill)
-                        pendingMusics.addAll(musics)
-                        val (noMdImg, mdImgs) = extractMarkdownImageUrls(noMusic)
-                        pendingMdImages.addAll(mdImgs)
-                        val (cleanText, imgs) = extractImageTags(noMdImg, latestChar)
-                        pendingImages.addAll(imgs)
+                        val media = MediaDeliveryModule.extractAll(noSkill, latestChar)
+                        if (media.hasAny()) pendingMedia.add(media)
+                        val cleanText = media.cleanText
                         if (cleanText.isNotEmpty()) {
                             if (emittedAny[0]) {
                                 val delayMs = computeSplitDelayMs(cleanText)
@@ -391,14 +388,10 @@ object ChatEngine {
                             emitBotBubble(ctx, db, latestChar, cleanText, null)
                         }
                     }
-                    if (pendingMdImages.isNotEmpty()) {
-                        emitRemoteImages(ctx, db, latestChar, pendingMdImages)
-                    }
-                    if (pendingMusics.isNotEmpty()) {
-                        emitMusicCards(ctx, db, latestChar, pendingMusics)
-                    }
-                    if (imgProvider != null && pendingImages.isNotEmpty()) {
-                        emitGeneratedImages(ctx, db, latestChar, imgProvider, pendingImages)
+                    for (m in pendingMedia) {
+                        MediaDeliveryModule.deliverAll(ctx, db, latestChar, m, imgProvider) { preview ->
+                            notifyNewMsg(ctx, latestChar, preview)
+                        }
                     }
                     if (emittedAny[0]) {
                         memExec.execute { MemoryEngine.summarizeIfNeeded(ctx, latestChar, force = false) }
@@ -454,9 +447,8 @@ object ChatEngine {
                     val noPad = PadEngine.extractAndApply(db, latestChar, rawReply)
                     val noSkill = if (skillsEnabled) SkillEngine.extractAndExecuteActionTags(ctx, db, latestChar, noPad) else noPad
                     val (noStyleTag, llmMimoStyle) = TtsRouter.extractMimoStyleTag(noSkill)
-                    val (noMusicTag, musicCards) = extractMusicTags(noStyleTag)
-                    val (noMdImgTag, mdImgUrls) = extractMarkdownImageUrls(noMusicTag)
-                    val (rawReplyNoImg, imgPrompts) = extractImageTags(noMdImgTag.replace(SEARCH_TAG_REGEX, "").trim(), latestChar)
+                    val extractedMedia = MediaDeliveryModule.extractAll(noStyleTag, latestChar)
+                    val rawReplyNoImg = extractedMedia.cleanText
                     val replyWithoutImg = if (isActionBracketsForbidden(latestChar)) {
                         stripActionBrackets(rawReplyNoImg).ifBlank { rawReplyNoImg }
                     } else {
@@ -488,14 +480,8 @@ object ChatEngine {
                             emitBotBubble(ctx, db, latestChar, part, ttsProvider, effectiveMimoStyle)
                         }
                     }
-                    if (mdImgUrls.isNotEmpty()) {
-                        emitRemoteImages(ctx, db, latestChar, mdImgUrls)
-                    }
-                    if (musicCards.isNotEmpty()) {
-                        emitMusicCards(ctx, db, latestChar, musicCards)
-                    }
-                    if (imgProvider != null && imgPrompts.isNotEmpty()) {
-                        emitGeneratedImages(ctx, db, latestChar, imgProvider, imgPrompts)
+                    MediaDeliveryModule.deliverAll(ctx, db, latestChar, extractedMedia, imgProvider) { preview ->
+                        notifyNewMsg(ctx, latestChar, preview)
                     }
                     memExec.execute { MemoryEngine.summarizeIfNeeded(ctx, latestChar, force = false) }
                 }.onFailure { err ->
@@ -517,110 +503,6 @@ object ChatEngine {
     val MD_IMAGE_REGEX get() = RichMediaParser.MD_IMAGE_REGEX
 
     fun containsRichMarkdown(text: String): Boolean = MessageSplitter.containsRichMarkdown(text)
-
-    private fun extractMarkdownImageUrls(text: String): Pair<String, List<String>> =
-        RichMediaParser.extractMarkdownImageUrls(text)
-
-    private fun extractMusicTags(text: String): Pair<String, List<RichMediaParser.MusicCardData>> =
-        RichMediaParser.extractMusicTags(text)
-
-    private fun extractImageTags(text: String, ch: Character): Pair<String, List<String>> =
-        RichMediaParser.extractImageTags(text, ch.appearance)
-
-    private fun emitRemoteImages(ctx: Context, db: AppDatabase, ch: Character, urls: List<String>) {
-        val isActive = App.activeChatCharacterId == ch.id && App.isForeground()
-        for (url in urls.take(4)) {
-            val savedPath = downloadRemoteImageToLocal(ctx, url) ?: url
-            db.insertMessage(
-                ChatMsg(
-                    characterId = ch.id,
-                    fromBot = true,
-                    kind = MsgKind.IMAGE,
-                    text = "[图片]",
-                    mediaPath = savedPath
-                ),
-                incrementUnread = !isActive
-            )
-            if (!isActive && Prefs.notifyOn() && !ch.muted) {
-                notifyNewMsg(ctx, ch, "[图片]")
-            }
-        }
-    }
-
-    private fun downloadRemoteImageToLocal(ctx: Context, url: String): String? {
-        return try {
-            val req = okhttp3.Request.Builder().url(url).get().build()
-            App.http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return null
-                val bytes = resp.body?.bytes() ?: return null
-                if (bytes.size < 64) return null
-                val dir = File(ctx.filesDir, "media/images").apply { mkdirs() }
-                val ext = when {
-                    url.lowercase().contains(".png") -> "png"
-                    url.lowercase().contains(".webp") -> "webp"
-                    url.lowercase().contains(".gif") -> "gif"
-                    else -> "jpg"
-                }
-                val f = File(dir, "md_${System.currentTimeMillis()}_${(100..999).random()}.$ext")
-                f.writeBytes(bytes)
-                f.absolutePath
-            }
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    private fun emitMusicCards(ctx: Context, db: AppDatabase, ch: Character, cards: List<RichMediaParser.MusicCardData>) {
-        val isActive = App.activeChatCharacterId == ch.id && App.isForeground()
-        for (card in cards.take(3)) {
-            val meta = org.json.JSONObject()
-                .put("title", card.title)
-                .put("artist", card.artist)
-                .put("url", card.url)
-                .put("cover", card.cover)
-                .toString()
-            db.insertMessage(
-                ChatMsg(
-                    characterId = ch.id,
-                    fromBot = true,
-                    kind = MsgKind.MUSIC,
-                    text = meta,
-                    mediaPath = card.url
-                ),
-                incrementUnread = !isActive
-            )
-            if (!isActive && Prefs.notifyOn() && !ch.muted) {
-                notifyNewMsg(ctx, ch, "[音乐] ${card.title}")
-            }
-        }
-    }
-
-    private fun emitGeneratedImages(
-        ctx: Context,
-        db: AppDatabase,
-        ch: Character,
-        imgProvider: ProviderConfig,
-        prompts: List<String>
-    ) {
-        val isActive = App.activeChatCharacterId == ch.id && App.isForeground()
-        for (p in prompts.take(2)) {
-            ImageGenClient.generate(ctx, imgProvider, p).onSuccess { imgFile ->
-                db.insertMessage(
-                    ChatMsg(
-                        characterId = ch.id,
-                        fromBot = true,
-                        kind = MsgKind.IMAGE,
-                        text = "[图片]",
-                        mediaPath = imgFile.absolutePath
-                    ),
-                    incrementUnread = !isActive
-                )
-                if (!isActive && Prefs.notifyOn() && !ch.muted) {
-                    notifyNewMsg(ctx, ch, "[图片]")
-                }
-            }
-        }
-    }
 
     private fun emitBotBubble(
         ctx: Context,

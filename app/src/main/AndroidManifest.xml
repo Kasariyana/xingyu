@@ -93,6 +93,7 @@
             android:screenOrientation="portrait" />
         <activity android:name=".ui.SearchActivity" />
         <activity android:name=".ui.ImageViewerActivity" />
+        <activity android:name=".ui.VideoPlayerActivity" />
         <activity android:name=".ui.UsageStatsActivity" />
         <activity android:name=".ui.LogViewerActivity" />
         <activity android:name=".ui.SettingsActivity" />
