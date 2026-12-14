@@ -10,6 +10,7 @@ import com.aichat.local.App
 import com.aichat.local.R
 import com.aichat.local.data.AppDatabase
 import com.aichat.local.data.Prefs
+import com.aichat.local.mcp.McpEngine
 import com.aichat.local.model.Character
 import com.aichat.local.model.ChatMsg
 import com.aichat.local.model.MsgKind
@@ -333,8 +334,8 @@ object ChatEngine {
             val latestChar = db.getCharacter(characterId) ?: ch
             val useSplit = saveReplyToDb && effectiveSplitEnabled(latestChar)
             val rule = effectiveSplitRule(latestChar)
-            // 若启用了联网搜索或往返类本地技能，首轮使用非流式以准确拦截工具标签
-            val hasRoundTripSkill = skillsEnabled && SkillEngine.hasAnyRoundTripSkill(db)
+            // 若启用了联网搜索、往返类本地技能或 MCP 工具，首轮使用非流式以准确拦截工具标签
+            val hasRoundTripSkill = skillsEnabled && (SkillEngine.hasAnyRoundTripSkill(db) || McpEngine.hasEnabledTools(ctx))
             val noSplitThreshold = Prefs.splitNoSplitThreshold()
             val resolvedTtsForTurn = resolveTts(db, latestChar)
             val deferStreamForVoice = SmartVoicePolicy.shouldDeferStreamForVoiceCheck(latestChar, resolvedTtsForTurn != null)
@@ -410,7 +411,9 @@ object ChatEngine {
                 if (res.isSuccess && saveReplyToDb) {
                     val firstReply = res.getOrNull().orEmpty()
                     val searchMatch = if (searchEnabled) SEARCH_TAG_REGEX.find(firstReply) else null
-                    val skillTool = if (searchMatch == null && skillsEnabled) SkillEngine.tryHandleRoundTripTool(db, firstReply) else null
+                    val skillTool = if (searchMatch == null && skillsEnabled) {
+                        SkillEngine.tryHandleRoundTripTool(db, firstReply) ?: McpEngine.tryHandleRoundTripTool(firstReply, ctx)
+                    } else null
 
                     if (searchMatch != null) {
                         val kw = searchMatch.groupValues[1].trim()

@@ -3,6 +3,7 @@ package com.aichat.local.ai
 import android.content.Context
 import com.aichat.local.data.AppDatabase
 import com.aichat.local.data.Prefs
+import com.aichat.local.mcp.McpEngine
 import com.aichat.local.model.Character
 import com.aichat.local.model.MsgKind
 import com.aichat.local.model.ProviderConfig
@@ -93,6 +94,7 @@ object ChatPromptBuilder {
         }
         if (skillsEnabled) {
             sysSb.append(SkillEngine.buildSkillPrompt(db, queryText))
+            sysSb.append(McpEngine.buildMcpPrompt(ctx))
         }
         if (memResult.pinned.isNotEmpty()) {
             sysSb.append("【核心长期记忆】\n")

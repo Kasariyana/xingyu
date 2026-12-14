@@ -73,7 +73,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="14dp"
                     android:layout_weight="1"
-                    android:text="技能"
+                    android:text="工具"
                     android:textColor="@color/wx_text_primary"
                     android:textSize="16sp" />
 

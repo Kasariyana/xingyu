@@ -50,7 +50,7 @@ class MeFragment : Fragment() {
             startActivity(Intent(requireContext(), MyProfileActivity::class.java))
         }
         v.findViewById<View>(R.id.rowServices).setOnClickListener {
-            startActivity(Intent(requireContext(), ServicesActivity::class.java))
+            startActivity(Intent(requireContext(), ToolsHubActivity::class.java))
         }
         v.findViewById<View>(R.id.rowSettings).setOnClickListener {
             startActivity(Intent(requireContext(), SettingsActivity::class.java))

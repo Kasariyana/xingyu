@@ -77,6 +77,8 @@
         <activity android:name=".ui.ImageEditActivity" />
         <activity android:name=".ui.ReplySettingsActivity" />
         <activity android:name=".ui.GeneralSettingsActivity" />
+        <activity android:name=".ui.ToolsHubActivity" />
+        <activity android:name=".ui.McpManageActivity" />
         <activity android:name=".ui.ServicesActivity" />
         <activity android:name=".ui.SkillEditActivity" />
         <activity android:name=".ui.ReminderTodoActivity" />
